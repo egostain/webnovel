@@ -5,24 +5,25 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>웹소 집필 노트</title>
 <link rel="manifest" href="manifest.webmanifest">
-<meta name="theme-color" content="#7a4b2a">
-<link rel="icon" href="icon-192.png">
-<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="theme-color" content="#14532d">
+<link rel="icon" href="icon-green-192.png">
+<link rel="apple-touch-icon" href="icon-green-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="웹소노트">
 <style>
-:root{--bg:#f4efe6;--card:#fffdf8;--ink:#2b2622;--mut:#8a8176;--line:#e2d9c8;--acc:#7a4b2a;--acc2:#a8683b;--warn:#b3402a;--ok:#3d6b4a}
-@media(prefers-color-scheme:dark){:root{--bg:#1d1b19;--card:#262320;--ink:#ece6dc;--mut:#9d9487;--line:#3a3530;--acc:#d6a273;--acc2:#e3b98f;--warn:#e07a63;--ok:#7fb48c}}
+:root{--bg:#ffffff;--card:#ffffff;--ink:#1f2723;--mut:#6b776f;--line:#dbe6de;--acc:#14532d;--acc2:#2e8b57;--warn:#b93a2b;--ok:#2e7d4f;--top:#14532d;--pri:#14532d;--mid:#2f7d50;--soft:#d9eee0;--softer:#f3f9f5;--btn:#1d5c37}
+@media(prefers-color-scheme:dark){:root{--bg:#121513;--card:#1a1f1c;--ink:#e7ede9;--mut:#93a198;--line:#2d3831;--acc:#8fd3a8;--acc2:#5fb482;--warn:#ec8270;--ok:#7cc797;--top:#0f3d22;--pri:#1f7a45;--mid:#2f6e4a;--soft:#1f3a2a;--softer:#1c2520;--btn:#a9dcbc}}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;font-size:15px}
+html,body{margin:0;accent-color:var(--mid);background:var(--bg);color:var(--ink);font-family:-apple-system,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;font-size:15px}
 #app{max-width:520px;margin:0 auto;min-height:100vh;padding-bottom:84px}
-header.top{position:sticky;top:0;z-index:5;background:var(--bg);display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--line)}
+header.top{min-height:58px;position:sticky;top:0;z-index:5;background:var(--top);color:#fff;display:flex;align-items:center;gap:8px;padding:calc(10px + env(safe-area-inset-top)) 12px 10px}
+header.top button{background:rgba(255,255,255,.14);border-color:rgba(255,255,255,.35);color:#fff}header.top button.ghost{background:transparent;border-color:transparent;font-size:20px;line-height:1}
 header.top h1{font-size:16px;margin:0;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.st{font-size:11px;color:var(--mut);text-align:right;line-height:1.3}
-.st.dirty{color:var(--warn)}
-button{font:inherit;color:inherit;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:8px 12px;cursor:pointer}
-button.pri{background:var(--acc);color:#fff;border-color:var(--acc)}
+.st{font-size:11px;color:rgba(255,255,255,.78);text-align:right;line-height:1.3}
+.st.dirty{color:#ffd98a}
+button{font:inherit;color:var(--btn);border:1px solid var(--line);background:var(--softer);border-radius:10px;padding:8px 12px;cursor:pointer}
+button.pri{background:var(--pri);color:#fff;border-color:var(--pri);font-weight:600}
 button.ghost{border-color:transparent;background:transparent}
 button.danger{color:var(--warn)}
 button.sm{padding:4px 9px;font-size:13px}
@@ -35,7 +36,7 @@ button.sm{padding:4px 9px;font-size:13px}
 .mut{color:var(--mut);font-size:12.5px}
 .tabs{display:flex;gap:6px;margin-bottom:10px}
 .tabs button{flex:1}
-.tabs button.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+.tabs button.on{background:var(--mid);color:#fff;border-color:var(--mid)}
 .item{display:flex;justify-content:space-between;align-items:center;padding:13px 14px;cursor:pointer}
 .item+.item{border-top:1px solid var(--line)}
 .list{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden;margin-bottom:10px}
@@ -54,7 +55,7 @@ details>div.in{padding:0 12px 12px}
 table{width:100%;border-collapse:collapse;font-size:13.5px}
 td,th{padding:6px 4px;border-bottom:1px solid var(--line);text-align:right}
 td:first-child,th:first-child{text-align:left}
-tr.tot td{font-weight:700;background:rgba(122,75,42,.08)}
+tr.tot td{font-weight:700;background:rgba(46,139,87,.1)}
 tr.grp td{text-align:left;color:var(--mut);font-size:12px;padding-top:12px}
 #modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:flex-end;justify-content:center;z-index:20}
 #modal.on{display:flex}
@@ -64,10 +65,10 @@ tr.grp td{text-align:left;color:var(--mut);font-size:12px;padding-top:12px}
 .opt input{margin-top:3px}
 .sp-item{padding:8px 0;border-bottom:1px solid var(--line);font-size:13.5px}
 .sp-item mark{background:rgba(224,160,60,.35);color:inherit}
-.chip{display:inline-block;margin:3px 4px 3px 0;padding:5px 10px;border-radius:16px;font-size:13px;border:1px solid var(--line);background:var(--card)}.chip.on{background:var(--acc);color:#fff;border-color:var(--acc)}.toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#2b2622;color:#fff;padding:9px 14px;border-radius:20px;font-size:13px;z-index:30;opacity:0;transition:opacity .2s;pointer-events:none}
+.chip{display:inline-block;margin:3px 4px 3px 0;padding:5px 10px;border-radius:16px;font-size:13px;border:1px solid var(--line);background:var(--card)}.chip.on{background:var(--mid);color:#fff;border-color:var(--mid)}.toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#1f2723;color:#fff;padding:9px 14px;border-radius:20px;font-size:13px;z-index:30;opacity:0;transition:opacity .2s;pointer-events:none}
 .toast.on{opacity:.95}
 select{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:9px 8px;width:100%;min-width:0}
-.tools{display:flex;gap:6px;margin-bottom:10px}.tools button{flex:1 1 auto;padding:9px 3px;font-size:13.5px;white-space:nowrap}
+.tools{display:flex;gap:6px;margin-bottom:10px}.tools button{background:var(--soft);border-color:var(--soft);font-weight:600;color:var(--acc);flex:1 1 auto;padding:9px 3px;font-size:13.5px;white-space:nowrap}
 .rbox{overflow:auto;border:1px solid var(--line);border-radius:14px;background:var(--card);margin-bottom:10px}.rbox svg{display:block}.rbox [data-act]{cursor:pointer}
 .tag{display:inline-block;font-size:11.5px;padding:2px 8px;border-radius:10px;border:1px solid var(--line);color:var(--mut);font-weight:400;margin-left:6px}
 .tag.no{color:var(--warn);border-color:var(--warn)}.tag.ok{color:var(--ok);border-color:var(--ok)}
@@ -445,8 +446,8 @@ function carryIds(old, cur) { const m = {}; people(cur).forEach(x => { if (x.q._
 const relsOf = p => { const m = {}; people(p).forEach(x => { if (x.q._id) m[x.q._id] = x; }); return (p.rel || []).filter(r => m[r.a] && m[r.b]).map(r => ({ r, a: m[r.a], b: m[r.b] })); };
 const tw = (t, f) => [...t].reduce((a, c) => a + (/[\u1100-\uffff]/.test(c) ? 1 : c === ' ' ? .3 : .58), 0) * f;
 const cut = (t, f, w) => { if (tw(t, f) <= w) return t; let c = [...t]; while (c.length && tw(c.join('') + '…', f) > w) c.pop(); return c.join('') + '…'; };
-const PAL = () => { const c = getComputedStyle(document.documentElement), g = n => c.getPropertyValue('--' + n).trim(); return { bg: g('card'), card: g('bg'), ink: g('ink'), mut: g('mut'), line: g('line'), acc: g('acc'), link: g('warn'), on: matchMedia('(prefers-color-scheme:dark)').matches ? '#1d1b19' : '#fff' }; };
-const PRINT = { bg: '#fffdf8', card: '#f4efe6', ink: '#2b2622', mut: '#8a8176', line: '#d9cdb8', acc: '#7a4b2a', link: '#b3402a', on: '#fff' };
+const PAL = () => { const c = getComputedStyle(document.documentElement), g = n => c.getPropertyValue('--' + n).trim(); return { bg: g('card'), card: g('softer'), ink: g('ink'), mut: g('mut'), line: g('line'), acc: g('acc'), link: g('warn'), on: matchMedia('(prefers-color-scheme:dark)').matches ? '#121513' : '#fff' }; };
+const PRINT = { bg: '#ffffff', card: '#f3f9f5', ink: '#1f2723', mut: '#6b776f', line: '#c9dbcf', acc: '#14532d', link: '#b93a2b', on: '#fff' };
 function relSvg(p, C, title) {
   const s = p.syn, W = 400, CW = 84, CH = 42, GAP = 6, box = {}, fr = [], tr = [], top0 = title ? 44 : 12;
   const cluster = (i, j) => ({ name: s.support[i][j].name, list: s.support[i][j].people.map((_, n) => `support.${i}.${j}.people.${n}`) });
