@@ -67,7 +67,8 @@ tr.grp td{text-align:left;color:var(--mut);font-size:12px;padding-top:12px}
 .chip{display:inline-block;margin:3px 4px 3px 0;padding:5px 10px;border-radius:16px;font-size:13px;border:1px solid var(--line);background:var(--card)}.chip.on{background:var(--acc);color:#fff;border-color:var(--acc)}.toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#2b2622;color:#fff;padding:9px 14px;border-radius:20px;font-size:13px;z-index:30;opacity:0;transition:opacity .2s;pointer-events:none}
 .toast.on{opacity:.95}
 select{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:9px 8px;width:100%;min-width:0}
-.tools{display:flex;gap:6px;margin-bottom:10px}.tools button{flex:1;padding:9px 4px;font-size:14px;white-space:nowrap}
+.tools{display:flex;gap:6px;margin-bottom:10px}.tools button{flex:1 1 auto;padding:9px 3px;font-size:13.5px;white-space:nowrap}
+.rbox{overflow:auto;border:1px solid var(--line);border-radius:14px;background:var(--card);margin-bottom:10px}.rbox svg{display:block}.rbox [data-act]{cursor:pointer}
 .tag{display:inline-block;font-size:11.5px;padding:2px 8px;border-radius:10px;border:1px solid var(--line);color:var(--mut);font-weight:400;margin-left:6px}
 .tag.no{color:var(--warn);border-color:var(--warn)}.tag.ok{color:var(--ok);border-color:var(--ok)}
 .hit{padding:10px 14px;border-top:1px solid var(--line);cursor:pointer;font-size:14px;line-height:1.55;word-break:break-all}
@@ -226,7 +227,7 @@ function render() {
     if (V.tab === 'syn') list = `<div class="list">${sy.map(([k, l]) => li(k, l)).join('')}</div>`;
     else list = `<div class="list">${li('pro','프롤로그')}${p.body.eps.map((_, i) => li('ep:' + i, (i + 1) + '화')).join('')}${li('epi','에필로그')}${p.body.side.map((_, i) => li('side:' + i, '외전' + (i + 1) + '화')).join('')}</div>
       <div class="row"><button style="flex:1" data-act="addEp">+ 화 추가</button><button style="flex:1" data-act="addSide">+ 외전 추가</button></div>`;
-    a.innerHTML = hdr(p.title, true) + `<div class="wrap"><div class="tools"><button data-act="goSearch">검색</button><button data-act="goFore">복선${foreOpen(p) ? ' ' + foreOpen(p) : ''}</button><button data-act="goCast">인물 등장</button><button data-act="goalSet">목표</button></div>${goalCard(p)}<div class="tabs"><button class="${V.tab==='syn'?'on':''}" data-act="tab" data-t="syn">시놉시스</button><button class="${V.tab==='body'?'on':''}" data-act="tab" data-t="body">본문</button></div>${list}
+    a.innerHTML = hdr(p.title, true) + `<div class="wrap"><div class="tools"><button data-act="goSearch">검색</button><button data-act="goFore">복선${foreOpen(p) ? ' ' + foreOpen(p) : ''}</button><button data-act="goCast">인물 등장</button><button data-act="goRel">관계도</button><button data-act="goalSet">목표</button></div>${goalCard(p)}<div class="tabs"><button class="${V.tab==='syn'?'on':''}" data-act="tab" data-t="syn">시놉시스</button><button class="${V.tab==='body'?'on':''}" data-act="tab" data-t="body">본문</button></div>${list}
       <div class="card mut" style="margin-top:10px">시놉시스 ${t.syn.w.toLocaleString()}자 · 본문 ${t.body.w.toLocaleString()}자 · 전체 ${t.all.w.toLocaleString()}자 <span>(공백포함)</span></div>
       <div class="row" style="margin-top:8px"><button style="flex:1" data-act="counts">글자수 보기</button><button class="pri" style="flex:1" data-act="export">내보내기</button></div>
       <div class="row" style="margin-top:8px"><button style="flex:1" data-act="verSave">버전 저장</button><button style="flex:1" data-act="verList">버전 · 되돌리기</button></div></div>`;
@@ -236,6 +237,8 @@ function render() {
   } else if (V.s === 'fore') {
     a.innerHTML = hdr('복선 노트', true) + `<div class="wrap">${foreView(p)}</div>`;
     document.querySelectorAll('textarea').forEach(grow);
+  } else if (V.s === 'rel') {
+    a.innerHTML = hdr('인물 관계도', true) + `<div class="wrap">${relView(p)}</div>`; relZoom(0);
   } else if (V.s === 'cast') {
     a.innerHTML = hdr('인물 등장', true) + `<div class="wrap">${castView(p)}</div>`;
   } else if (V.s === 'edit') {
@@ -313,6 +316,18 @@ document.addEventListener('click', async e => {
     case 'hit': SQ.y = window.scrollY; jumpTo(d.key, d.path, +d.at, +d.len, d.ct); break;
     case 'hitMore': SQ.open[d.k] = 1; paintSearch(); break;
     case 'goFore': V.s = 'fore'; V.key = null; render(); window.scrollTo(0, 0); break;
+    case 'goRel': V.s = 'rel'; V.key = null; render(); window.scrollTo(0, 0); break;
+    case 'relZ': relZoom(+d.z); break;
+    case 'relImg': relImage(); break;
+    case 'relAdd': relDlg(null, d.a, d.b); break;
+    case 'relEdit': relDlg(d.id); break;
+    case 'relSave': { const A = $('#ra').value, B = $('#rb').value, t = $('#rt').value.trim(); if (!A || !B || A === B) { toast('서로 다른 두 사람을 골라 주세요'); break; } if (!t) { toast('관계를 적어 주세요'); break; } p.rel = p.rel || []; const x = p.rel.find(y => y.id === d.id); if (x) Object.assign(x, { a: pidOf(p, A), b: pidOf(p, B), t }); else p.rel.push({ id: uid(), a: pidOf(p, A), b: pidOf(p, B), t }); closeModal(); R(); break; }
+    case 'relDel': p.rel = p.rel.filter(x => x.id !== d.id); closeModal(); R(); break;
+    case 'perNew': perNew(); break;
+    case 'perSave': { const n = $('#pn').value.trim(); if (!n) { toast('이름을 적어 주세요'); break; } const q = { name: n, rel: $('#pr').value.trim(), memo: '' }, w = $('#pw').value.split('.'); if (w[0] === 'o') s.others.push(q); else s.support[+w[0]][+w[1]].people.push(q); closeModal(); R(); toast('등장인물에도 추가했습니다'); break; }
+    case 'perInfo': perInfo(d.at); break;
+    case 'perEdit': closeModal(); V.s = 'edit'; V.key = 'chars'; V.ctab = d.ct; render(); window.scrollTo(0, 0); break;
+    case 'perGo': { const i = castOf(p).findIndex(q => q.name === d.n), k = d.key, m = [...keyText(p, k).matchAll(wordRe(castOf(p)[i].words))][0], [t, x] = k.split(':'); closeModal(); if (m) setTimeout(() => jumpTo(k, x === undefined ? 'body.' + t : `body.${t === 'ep' ? 'eps' : 'side'}.${x}.x`, m.index, m[0].length), 250); break; }
     case 'goCast': V.s = 'cast'; V.key = null; render(); window.scrollTo(0, 0); break;
     case 'castAlias': { const q = castOf(p)[+d.i], n = await ask(q.name + ' — 찾을 이름 (쉼표로 구분)', '예: 홍길동, 길동, 홍 대리', q.words.join(', ')); if (n !== null) { p.alias = p.alias || {}; const w = n.split(',').map(x => x.trim()).filter(Boolean); if (w.length) p.alias[q.name] = w; else delete p.alias[q.name]; R(); } break; }
     case 'castGo': { const m = [...keyText(p, d.key).matchAll(wordRe(castOf(p)[+d.i].words))][0]; const [k, i] = d.key.split(':'); if (m) jumpTo(d.key, i === undefined ? 'body.' + k : `body.${k === 'ep' ? 'eps' : 'side'}.${i}.x`, m.index, m[0].length); break; }
@@ -415,6 +430,98 @@ function castView(p) {
     const re = wordRe(q.words), h = ks.map(([k, t]) => [k, (t.match(re) || []).length]).filter(x => x[1]), tot = h.reduce((a, x) => a + x[1], 0);
     return `<details ${i < 2 ? 'open' : ''}><summary>${esc(q.name)}<span class="tag">${esc(q.role)}</span><div class="mut" style="font-weight:400;margin-top:3px">${tot ? `${h.length}개 화 · 총 ${tot.toLocaleString()}번 · ${keyName(p, h[0][0])} ~ ${keyName(p, h[h.length - 1][0])}` : '본문에 아직 나오지 않음'}</div></summary><div class="in">${h.map(([k, n]) => `<button class="ep" data-act="castGo" data-i="${i}" data-key="${k}">${keyName(p, k)} <b>${n}</b></button>`).join('')}<div class="row sp" style="margin-top:8px"><span class="mut">찾는 이름: ${esc(q.words.join(', '))}</span><button class="sm" style="flex:none" data-act="castAlias" data-i="${i}">바꾸기</button></div></div></details>`;
   }).join('') + '<p class="mut">화를 누르면 처음 나오는 위치로 이동합니다. "그", "그녀" 같은 대명사는 세지 않고, 이름과 같은 글자가 든 다른 단어는 함께 세어질 수 있습니다.</p>';
+}
+/* 인물 관계도: 등장인물 목록에서 매번 새로 그림. 추가 관계 선만 p.rel 에 저장 */
+function people(p) {
+  const s = p.syn, o = [];
+  s.lead.forEach((q, i) => o.push({ at: 'lead.' + i, q, role: '주연 ' + (i + 1), ct: 'lead' }));
+  s.support.forEach((g, i) => g.forEach((sg, j) => sg.people.forEach((q, n) => o.push({ at: `support.${i}.${j}.people.${n}`, q, role: `주연 ${i + 1} · ${sg.name}`, ct: 'sup' }))));
+  s.others.forEach((q, n) => o.push({ at: 'others.' + n, q, role: '기타', ct: 'oth' }));
+  return o;
+}
+const pidOf = (p, at) => { const q = getP(p.syn, at); if (!q._id) q._id = uid(); return q._id; };
+const pnm = x => (x.q.name || '').trim() || (x.ct === 'lead' ? x.role : '이름 없음');
+function carryIds(old, cur) { const m = {}; people(cur).forEach(x => { if (x.q._id && x.q.name) m[x.q.name] = x.q._id; }); const used = new Set(people(old).map(x => x.q._id)); people(old).forEach(x => { const id = m[x.q.name]; if (!x.q._id && id && !used.has(id)) { x.q._id = id; used.add(id); } }); }
+const relsOf = p => { const m = {}; people(p).forEach(x => { if (x.q._id) m[x.q._id] = x; }); return (p.rel || []).filter(r => m[r.a] && m[r.b]).map(r => ({ r, a: m[r.a], b: m[r.b] })); };
+const tw = (t, f) => [...t].reduce((a, c) => a + (/[\u1100-\uffff]/.test(c) ? 1 : c === ' ' ? .3 : .58), 0) * f;
+const cut = (t, f, w) => { if (tw(t, f) <= w) return t; let c = [...t]; while (c.length && tw(c.join('') + '…', f) > w) c.pop(); return c.join('') + '…'; };
+const PAL = () => { const c = getComputedStyle(document.documentElement), g = n => c.getPropertyValue('--' + n).trim(); return { bg: g('card'), card: g('bg'), ink: g('ink'), mut: g('mut'), line: g('line'), acc: g('acc'), link: g('warn'), on: matchMedia('(prefers-color-scheme:dark)').matches ? '#1d1b19' : '#fff' }; };
+const PRINT = { bg: '#fffdf8', card: '#f4efe6', ink: '#2b2622', mut: '#8a8176', line: '#d9cdb8', acc: '#7a4b2a', link: '#b3402a', on: '#fff' };
+function relSvg(p, C, title) {
+  const s = p.syn, W = 400, CW = 84, CH = 42, GAP = 6, box = {}, fr = [], tr = [], top0 = title ? 44 : 12;
+  const cluster = (i, j) => ({ name: s.support[i][j].name, list: s.support[i][j].people.map((_, n) => `support.${i}.${j}.people.${n}`) });
+  const cls = i => (s.support[i] || []).map((_, j) => cluster(i, j)).filter(c => c.list.length);
+  const hOf = (c, cols) => 24 + Math.ceil(c.list.length / cols) * (CH + GAP) + 2;
+  const put = (c, x, y, w, cols) => { const h = hOf(c, cols); fr.push({ x, y, w, h, name: c.name }); const gw = cols * CW + (cols - 1) * GAP, x0 = x + (w - gw) / 2; c.list.forEach((at, n) => { box[at] = { x: x0 + (n % cols) * (CW + GAP), y: y + 24 + Math.floor(n / cols) * (CH + GAP), w: CW, h: CH }; }); return h; };
+  /* 주연 1·2: 곁가지를 위아래로 고르게 */
+  const side = [0, 1].map(i => { const up = [], dn = []; let u = 0, d = 0; if (s.lead[i]) cls(i).forEach(c => { const h = hOf(c, 2) + 10; if (u <= d) { up.push(c); u += h; } else { dn.push(c); d += h; } }); return { up, dn, u, d }; });
+  const LH = 62, cy = top0 + Math.max(side[0].u, side[1].u) + 8; let bot = cy + LH;
+  side.forEach((z, i) => {
+    if (!s.lead[i]) return; const x = i ? 206 : 14, ex = i ? 393 : 7, b = box['lead.' + i] = { x: i ? 266 : 14, y: cy, w: 120, h: LH, lead: 1 }, my = cy + LH / 2, ed = i ? b.x + b.w : b.x;
+    const st = []; let y = cy - 14; z.up.forEach(c => { const h = put(c, x, y - hOf(c, 2), 180, 2); st.push(y - h + 12); y -= h + 10; });
+    y = cy + LH + 14; z.dn.forEach(c => { const h = put(c, x, y, 180, 2); st.push(y + 12); y += h + 10; bot = Math.max(bot, y - 10); });
+    st.forEach(t => tr.push(`M${ed} ${my}H${ex}V${t}H${i ? x + 180 : x}`));
+  });
+  let y = bot + 22;
+  for (let i = 2; i < s.lead.length; i++) {
+    box['lead.' + i] = { x: 140, y, w: 120, h: LH - 10, lead: 1 }; const my = y + LH - 10; let l = my + 16, rr = my + 16;
+    cls(i).forEach(c => { const L = l <= rr, yy = L ? l : rr, h = put(c, L ? 14 : 206, yy, 180, 2); tr.push(`M200 ${my}V${yy + 12}H${L ? 194 : 206}`); if (L) l += h + 10; else rr += h + 10; });
+    y = Math.max(my + 16, l, rr) + 10;
+  }
+  if (s.others.length) y += put({ name: '기타 관련인', list: s.others.map((_, n) => 'others.' + n) }, 14, y, 372, 4) + 12;
+  const H = Math.ceil(y), T = (x, yy, t, f, c, o = '') => `<text x="${x}" y="${yy}" font-size="${f}" fill="${c}" text-anchor="middle" ${o}>${esc(t)}</text>`;
+  const ctr = b => [b.x + b.w / 2, b.y + b.h / 2], occ = Object.values(box).map(b => [b.x, b.y, b.w, b.h]);
+  const rl = relsOf(p), lk = [], lb = [], label = (x, yy, t, id) => { const g = cut(t, 11.5, 104), w = tw(g, 11.5) + 14; occ.push([x - w / 2, yy - 10, w, 20]); lb.push(`<g data-act="relEdit" data-id="${id}"><rect x="${x - w / 2}" y="${yy - 10}" width="${w}" height="20" rx="10" fill="${C.bg}" stroke="${C.link}"/>${T(x, yy + 4, g, 11.5, C.link)}</g>`); };
+  const pair = r => [r.a.at, r.b.at].sort().join(), L12 = rl.filter(r => pair(r) === 'lead.0,lead.1');
+  if (box['lead.0'] && box['lead.1']) {
+    const my = cy + LH / 2; lk.push(`<path d="M134 ${my}H266" stroke="${L12.length ? C.link : C.line}" stroke-width="2.5" ${L12.length ? '' : 'stroke-dasharray="5 5"'}/>`);
+    if (L12.length) L12.forEach((r, n) => label(200, my + (n - (L12.length - 1) / 2) * 23, r.r.t, r.r.id));
+    else if (!title) lb.push(`<g data-act="relAdd" data-a="lead.0" data-b="lead.1"><rect x="157" y="${my - 12}" width="86" height="24" rx="12" fill="${C.bg}" stroke="${C.mut}" stroke-dasharray="3 3"/>${T(200, my + 4, '+ 관계 적기', 11.5, C.mut)}</g>`);
+  }
+  const seen = {};
+  rl.filter(r => pair(r) !== 'lead.0,lead.1').forEach(r => {
+    const [x1, y1] = ctr(box[r.a.at]), [x2, y2] = ctr(box[r.b.at]), k = pair(r), n = seen[k] = (seen[k] || 0) + 1, dx = x2 - x1, dy = y2 - y1, len = Math.hypot(dx, dy) || 1, bend = Math.min(46, len * .22) * (n % 2 ? 1 : -1) * Math.ceil(n / 2);
+    const qx = Math.min(W - 4, Math.max(4, (x1 + x2) / 2 - dy / len * bend)), qy = (y1 + y2) / 2 + dx / len * bend;
+    lk.push(`<path d="M${x1} ${y1}Q${qx} ${qy} ${x2} ${y2}" stroke="${C.link}" stroke-width="1.8" opacity=".75"/>`);
+    const w = tw(cut(r.r.t, 11.5, 104), 11.5) + 14; let best = null; /* 카드·다른 글자와 가장 덜 겹치는 자리 */
+    for (let i = 0; i <= 30; i++) { const t = .5 + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * .025, u = 1 - t, X = Math.min(W - w / 2 - 2, Math.max(w / 2 + 2, u * u * x1 + 2 * u * t * qx + t * t * x2)), Y = u * u * y1 + 2 * u * t * qy + t * t * y2; const ov = occ.reduce((a, o) => a + Math.max(0, Math.min(X + w / 2, o[0] + o[2]) - Math.max(X - w / 2, o[0])) * Math.max(0, Math.min(Y + 10, o[1] + o[3]) - Math.max(Y - 10, o[1])), 0) + i * 2; if (!best || ov < best[0]) best = [ov, X, Y]; }
+    label(best[1], best[2], r.r.t, r.r.id);
+  });
+  const cards = people(p).filter(x => box[x.at]).map(x => { const b = box[x.at], cx = b.x + b.w / 2, sub = (x.q.rel || '').trim();
+    return `<g data-act="perInfo" data-at="${x.at}"><rect x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" rx="${b.lead ? 16 : 10}" fill="${b.lead ? C.acc : C.card}" stroke="${b.lead ? C.acc : C.line}"/>` + (b.lead ? T(cx, b.y + b.h / 2 - 1, cut(pnm(x), 17, b.w - 14), 17, C.on, 'font-weight="700"') + T(cx, b.y + b.h / 2 + 17, x.role, 11, C.on, 'opacity=".8"') : T(cx, b.y + (sub ? 18 : 26), cut(pnm(x), 13.5, b.w - 8), 13.5, C.ink, 'font-weight="600"') + (sub ? T(cx, b.y + 33, cut(sub, 11, b.w - 8), 11, C.mut) : '')) + '</g>'; }).join('');
+  return { H, W, svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" font-family="-apple-system,'Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic',sans-serif"><rect width="${W}" height="${H}" fill="${C.bg}"/>${title ? T(200, 28, cut(title, 17, 370), 17, C.ink, 'font-weight="700"') : ''}<g fill="none">${tr.map(d => `<path d="${d}" stroke="${C.acc}" stroke-width="1.6" stroke-linejoin="round" opacity=".55"/>`).join('')}</g>${fr.map(f => `<rect x="${f.x}" y="${f.y}" width="${f.w}" height="${f.h}" rx="12" fill="${C.bg}" stroke="${C.line}"/>${T(f.x + f.w / 2, f.y + 16, cut(f.name, 12, f.w - 16), 12, C.acc, 'font-weight="600"')}`).join('')}<g fill="none">${lk.join('')}</g>${cards}${lb.join('')}</svg>` };
+}
+let RZ = 1;
+function relZoom(z) { RZ = z ? Math.min(3, Math.max(1, RZ + z)) : RZ; const b = $('.rbox'), v = b && b.querySelector('svg'); if (!v) return; const o = b.scrollWidth, c = (b.scrollLeft + b.clientWidth / 2) / o; v.removeAttribute('height'); v.setAttribute('width', b.clientWidth * RZ); if (z) b.scrollLeft = c * b.scrollWidth - b.clientWidth / 2; }
+function relView(p) {
+  const rl = relsOf(p), n = people(p).filter(x => x.ct !== 'lead').length;
+  return `<div class="row" style="margin-bottom:8px"><button class="pri" style="flex:1" data-act="perNew">+ 인물</button><button style="flex:1" data-act="relAdd">+ 관계 선</button><button data-act="relZ" data-z="-0.5" aria-label="축소">−</button><button data-act="relZ" data-z="0.5" aria-label="확대">+</button></div>
+    <div class="rbox">${relSvg(p, PAL()).svg}</div>${n ? '' : '<div class="card mut">"+ 인물"로 조연을 추가하면 주인공 옆으로 가지가 뻗어 나갑니다. 등장인물 목록에 적어도 똑같이 나타납니다.</div>'}
+    ${rl.length ? `<div class="list">${rl.map(x => `<div class="item" data-act="relEdit" data-id="${x.r.id}"><span>${esc(pnm(x.a))} ↔ ${esc(pnm(x.b))}</span><span class="mut">${esc(x.r.t)} ›</span></div>`).join('')}</div>` : ''}
+    <button style="width:100%" data-act="relImg">관계도 이미지로 저장</button><p class="mut">인물을 누르면 메모와 등장 화가, 관계 글자를 누르면 수정 창이 열립니다.</p>`;
+}
+function relDlg(id, a, b) {
+  const p = curP(), ps = people(p), x = id && relsOf(p).find(y => y.r.id === id); if (x) { a = x.a.at; b = x.b.at; }
+  const op = v => '<option value="">선택</option>' + ps.map(q => `<option value="${q.at}" ${q.at === v ? 'selected' : ''}>${esc(pnm(q))} (${esc(q.role)})</option>`).join('');
+  modal(`<h3>${x ? '관계 수정' : '관계 선 추가'}</h3><label class="f">누가</label><select id="ra">${op(a)}</select><label class="f">누구와</label><select id="rb">${op(b)}</select><label class="f">관계</label><input type="text" id="rt" placeholder="예: 계약 부부, 연적, 옛 연인" value="${x ? esc(x.r.t) : ''}"><div class="row sp" style="margin-top:14px">${x ? `<button class="danger" data-act="relDel" data-id="${id}">삭제</button>` : ''}<button data-act="close">취소</button><button class="pri" data-act="relSave" data-id="${x ? id : ''}">저장</button></div>`);
+}
+function perNew() {
+  const s = curP().syn;
+  modal(`<h3>인물 추가</h3><label class="f">이름</label><input type="text" id="pn"><label class="f">주인공과의 관계</label><input type="text" id="pr" placeholder="예: 형, 상사, 소꿉친구"><label class="f">어디에</label><select id="pw">${s.support.map((g, i) => s.lead[i] ? g.map((sg, j) => `<option value="${i}.${j}">${esc((s.lead[i].name || '').trim() || '주연 ' + (i + 1))} · ${esc(sg.name)}</option>`).join('') : '').join('')}<option value="o">기타 관련인</option></select><div class="row sp" style="margin-top:14px"><button data-act="close">취소</button><button class="pri" data-act="perSave">추가</button></div>`);
+  $('#pn').focus();
+}
+function perInfo(at) {
+  const p = curP(), x = people(p).find(y => y.at === at); if (!x) return; const q = x.q, nm = (q.name || '').trim(), c = castOf(p).find(y => y.name === nm);
+  const h = c ? bodyKeys(p).map(k => [k, (keyText(p, k).match(wordRe(c.words)) || []).length]).filter(y => y[1]) : [], rl = relsOf(p).filter(y => y.a.at === at || y.b.at === at);
+  const info = x.ct === 'lead' ? p.syn.leadFields.filter(f => f.id !== 'name' && (q[f.id] || '').trim()).map(f => `<label class="f">${esc(f.label)}</label><div style="white-space:pre-wrap">${esc(q[f.id])}</div>`).join('') : (q.memo || '').trim() ? `<div style="white-space:pre-wrap">${esc(q.memo)}</div>` : '';
+  modal(`<h3>${esc(pnm(x))}<span class="tag">${esc(x.role)}</span></h3>${q.rel ? `<p><b>${esc(q.rel)}</b></p>` : ''}${info || '<p class="mut">적어 둔 메모가 없습니다.</p>'}${rl.length ? `<label class="f">관계 선</label>${rl.map(y => `<div>${esc(pnm(y.a.at === at ? y.b : y.a))} — ${esc(y.r.t)}</div>`).join('')}` : ''}
+    <label class="f">등장한 화</label>${h.length ? h.map(([k, n]) => `<button class="ep" data-act="perGo" data-n="${esc(nm)}" data-key="${k}">${keyName(p, k)} <b>${n}</b></button>`).join('') : '<div class="mut">본문에 아직 나오지 않음</div>'}
+    <div class="row" style="margin-top:14px"><button style="flex:1" data-act="relAdd" data-a="${at}">+ 관계 선</button><button style="flex:1" data-act="perEdit" data-ct="${x.ct}">편집하기</button><button style="flex:1" data-act="close">닫기</button></div>`);
+}
+function relImage() {
+  const p = curP(), g = relSvg(p, PRINT, p.title + ' 인물 관계도'), k = Math.min(3, 12000 / g.H), im = new Image(), fail = () => toast('이미지를 만들지 못했습니다');
+  im.onload = () => { const c = document.createElement('canvas'); c.width = g.W * k; c.height = g.H * k; c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); c.toBlob(b => { if (!b) return fail(); download(b, p.title.replace(/[\\/:*?"<>|]/g, '_') + '_관계도.png'); toast('이미지로 저장했습니다'); }, 'image/png'); };
+  im.onerror = fail; im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(g.svg);
 }
 /* 목표 글자 수 (공백포함) */
 const epGoal = (p, key) => (/^(ep|side):/.test(key || '') && p.goal && p.goal.ep) || 0;
@@ -769,7 +876,7 @@ async function verRestore(id) {
   const p = curP(), rec = (await snapList(p.id)).find(x => x.id === id); if (!rec) return;
   if (!await confirmBox('「' + rec.name + '」(' + fdt(rec.at) + ') 상태로 프로젝트 전체를 되돌립니다.\n지금 상태는 자동으로 저장됩니다.', '되돌리기')) return;
   await snapSave(p, '자동 · 되돌리기 전', 'auto'); const old = await unpack(rec), i = DB.projects.indexOf(p);
-  DB.projects[i] = Object.assign(old, { id: p.id, updated: Date.now() }); ['fore', 'goal', 'alias'].forEach(k => { if (old[k] === undefined && p[k] !== undefined) old[k] = p[k]; }); V.s = 'project'; touch(); save(); render(); closeModal(); toast('되돌렸습니다');
+  DB.projects[i] = Object.assign(old, { id: p.id, updated: Date.now() }); carryIds(old, p); ['fore', 'goal', 'alias', 'rel'].forEach(k => { if (old[k] === undefined && p[k] !== undefined) old[k] = p[k]; }); V.s = 'project'; touch(); save(); render(); closeModal(); toast('되돌렸습니다');
 }
 let CMP = null;
 const itemKeys = {
@@ -782,6 +889,7 @@ const itemKeys = {
   '에필로그': { set: (s, o) => { s.body.epi = o.body.epi; } }
 };
 function setItem(cur, old, label) {
+  if (label === '등장인물') carryIds(old, cur);
   if (itemKeys[label]) return itemKeys[label].set(cur, old);
   let m = label.match(/^(\d+)화$/), arr = 'eps'; if (!m) { m = label.match(/^외전(\d+)화$/); arr = 'side'; }
   if (!m) return; const i = +m[1] - 1, src = old.body[arr][i];
