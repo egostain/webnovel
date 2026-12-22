@@ -66,6 +66,17 @@ tr.grp td{text-align:left;color:var(--mut);font-size:12px;padding-top:12px}
 .sp-item mark{background:rgba(224,160,60,.35);color:inherit}
 .chip{display:inline-block;margin:3px 4px 3px 0;padding:5px 10px;border-radius:16px;font-size:13px;border:1px solid var(--line);background:var(--card)}.chip.on{background:var(--acc);color:#fff;border-color:var(--acc)}.toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#2b2622;color:#fff;padding:9px 14px;border-radius:20px;font-size:13px;z-index:30;opacity:0;transition:opacity .2s;pointer-events:none}
 .toast.on{opacity:.95}
+select{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:9px 8px;width:100%;min-width:0}
+.tools{display:flex;gap:6px;margin-bottom:10px}.tools button{flex:1;padding:9px 4px;font-size:14px;white-space:nowrap}
+.tag{display:inline-block;font-size:11.5px;padding:2px 8px;border-radius:10px;border:1px solid var(--line);color:var(--mut);font-weight:400;margin-left:6px}
+.tag.no{color:var(--warn);border-color:var(--warn)}.tag.ok{color:var(--ok);border-color:var(--ok)}
+.hit{padding:10px 14px;border-top:1px solid var(--line);cursor:pointer;font-size:14px;line-height:1.55;word-break:break-all}
+.hit mark{background:rgba(224,160,60,.4);color:inherit}
+.hh{padding:9px 14px;font-weight:600;font-size:13.5px;display:flex;justify-content:space-between}
+.pb{height:7px;border-radius:4px;background:var(--line);overflow:hidden;margin:5px 0 10px}.pb i{display:block;height:100%;background:var(--acc2)}.pb.full i{background:var(--ok)}
+.bar .pb{position:absolute;left:0;right:0;top:-3px;height:3px;margin:0;border-radius:0}
+.ep{display:inline-block;margin:3px 4px 3px 0;padding:5px 9px;border-radius:9px;font-size:13px}.ep b{color:var(--acc)}
+.flash{position:absolute;background:rgba(224,160,60,.45);border-radius:3px;pointer-events:none;z-index:4;transition:opacity .8s}
 </style>
 </head>
 <body>
@@ -173,7 +184,7 @@ window.addEventListener('popstate', e => {
   if (pend) { flushH(); return; }
   if (mEnt) { mEnt = false; $('#modal').classList.remove('on'); $('#modal').innerHTML = ''; return; }
   if (st && st.guard) { history.back(); return; }
-  if (st && st.V) { popping = true; const t = V.tab, c = V.ctab; V = Object.assign({}, st.V, { tab: t || st.V.tab, ctab: c || st.V.ctab }); render(); popping = false; }
+  if (st && st.V) { popping = true; const toSearch = st.V.s === 'search' && V.s !== 'search'; const t = V.tab, c = V.ctab; V = Object.assign({}, st.V, { tab: t || st.V.tab, ctab: c || st.V.ctab }); render(); popping = false; if (toSearch) window.scrollTo(0, SQ.y); }
 });
 $('#modal').addEventListener('click', e => { if (e.target.id === 'modal') closeModal(); });
 function ask(title, ph, val = '') {
@@ -201,6 +212,7 @@ function render() {
     if (navSig === '') { try { history.replaceState({ V: { s: 'home' }, d: 0, guard: 1 }, ''); history.pushState({ V: Object.assign({}, V), d: 1 }, ''); } catch (e) { } }
     else if (sig !== navSig && !popping) hist(() => ({ V: Object.assign({}, V), d: hd() + 1 }));
     navSig = sig; }
+  document.querySelectorAll('.flash').forEach(x => x.remove());
   const a = $('#app'), p = curP();
   if (V.s === 'home') {
     a.innerHTML = hdr('웹소 집필 노트', false) + `<div class="wrap">` +
@@ -209,24 +221,32 @@ function render() {
   } else if (V.s === 'project') {
     const t = totals(p);
     const sy = [['logline','로그라인'],['chars','등장인물'],['setting','배경'],['plot','줄거리(기승전결)'],['treat','트리트먼트']];
-    const li = (key, label) => `<div class="item" data-act="edit" data-key="${key}"><span>${esc(label)}</span><span class="mut">${cnt(keyText(p, key)).w.toLocaleString()}자 ›</span></div>`;
+    const li = (key, label) => `<div class="item" data-act="edit" data-key="${key}"><span>${esc(label)}${memoOf(p, key).trim() ? '<span class="tag">메모</span>' : ''}</span><span class="mut">${cnt(keyText(p, key)).w.toLocaleString()}자${epGoal(p, key) ? ' · ' + pct(cnt(keyText(p, key)).w, epGoal(p, key)) + '%' : ''} ›</span></div>`;
     let list;
     if (V.tab === 'syn') list = `<div class="list">${sy.map(([k, l]) => li(k, l)).join('')}</div>`;
     else list = `<div class="list">${li('pro','프롤로그')}${p.body.eps.map((_, i) => li('ep:' + i, (i + 1) + '화')).join('')}${li('epi','에필로그')}${p.body.side.map((_, i) => li('side:' + i, '외전' + (i + 1) + '화')).join('')}</div>
       <div class="row"><button style="flex:1" data-act="addEp">+ 화 추가</button><button style="flex:1" data-act="addSide">+ 외전 추가</button></div>`;
-    a.innerHTML = hdr(p.title, true) + `<div class="wrap"><div class="tabs"><button class="${V.tab==='syn'?'on':''}" data-act="tab" data-t="syn">시놉시스</button><button class="${V.tab==='body'?'on':''}" data-act="tab" data-t="body">본문</button></div>${list}
+    a.innerHTML = hdr(p.title, true) + `<div class="wrap"><div class="tools"><button data-act="goSearch">검색</button><button data-act="goFore">복선${foreOpen(p) ? ' ' + foreOpen(p) : ''}</button><button data-act="goCast">인물 등장</button><button data-act="goalSet">목표</button></div>${goalCard(p)}<div class="tabs"><button class="${V.tab==='syn'?'on':''}" data-act="tab" data-t="syn">시놉시스</button><button class="${V.tab==='body'?'on':''}" data-act="tab" data-t="body">본문</button></div>${list}
       <div class="card mut" style="margin-top:10px">시놉시스 ${t.syn.w.toLocaleString()}자 · 본문 ${t.body.w.toLocaleString()}자 · 전체 ${t.all.w.toLocaleString()}자 <span>(공백포함)</span></div>
       <div class="row" style="margin-top:8px"><button style="flex:1" data-act="counts">글자수 보기</button><button class="pri" style="flex:1" data-act="export">내보내기</button></div>
       <div class="row" style="margin-top:8px"><button style="flex:1" data-act="verSave">버전 저장</button><button style="flex:1" data-act="verList">버전 · 되돌리기</button></div></div>`;
+  } else if (V.s === 'search') {
+    a.innerHTML = hdr('검색', true) + `<div class="wrap"><input type="text" id="sq" placeholder="이름, 단어, 문장 일부" autocomplete="off" enterkeyhint="search" value="${esc(SQ.q)}"><div id="sres" style="margin-top:10px"></div></div>`;
+    paintSearch();
+  } else if (V.s === 'fore') {
+    a.innerHTML = hdr('복선 노트', true) + `<div class="wrap">${foreView(p)}</div>`;
+    document.querySelectorAll('textarea').forEach(grow);
+  } else if (V.s === 'cast') {
+    a.innerHTML = hdr('인물 등장', true) + `<div class="wrap">${castView(p)}</div>`;
   } else if (V.s === 'edit') {
-    a.innerHTML = hdr(keyName(p, V.key), true) + `<div class="wrap">${editor(p, V.key)}</div>` +
+    a.innerHTML = hdr(keyName(p, V.key), true) + `<div class="wrap">${memoBox(p, V.key)}${editor(p, V.key)}</div>` +
       `<div class="bar"><div class="cnt" id="cc"></div><button class="sm" data-act="spell">맞춤법</button><button class="sm" data-act="fsm">가−</button><button class="sm" data-act="fsp">가+</button></div>`;
     document.querySelectorAll('textarea').forEach(grow); updCount();
   }
   paintStatus();
 }
 const grow = t => { t.style.height = 'auto'; t.style.height = (t.scrollHeight + 2) + 'px'; };
-function updCount() { const p = curP(), e = $('#cc'); if (!e || !p) return; const c = cnt(keyText(p, V.key)); e.innerHTML = `공백포함 <b>${c.w.toLocaleString()}</b>자<br>공백제외 <b>${c.n.toLocaleString()}</b>자`; }
+function updCount() { const p = curP(), e = $('#cc'); if (!e || !p) return; const c = cnt(keyText(p, V.key)); const g = epGoal(p, V.key); e.innerHTML = (g ? pbar(c.w, g) : '') + `공백포함 <b>${c.w.toLocaleString()}</b>자${g ? ' · ' + pct(c.w, g) + '%' : ''}<br>공백제외 <b>${c.n.toLocaleString()}</b>자`; }
 const ta = (path, v, ph = '', cls = '') => `<textarea class="${cls}" data-p="${path}" placeholder="${esc(ph)}" rows="2">${esc(v)}</textarea>`;
 const fl = (label, path, v, ph) => `<label class="f">${esc(label)}</label>${ta(path, v, ph)}`;
 
@@ -281,7 +301,7 @@ document.addEventListener('click', async e => {
   e.stopPropagation();
   const R = () => { touch(); render(); };
   switch (a) {
-    case 'back': if (hd() > 1) history.back(); else { V.s = V.s === 'edit' ? 'project' : 'home'; render(); } break;
+    case 'back': if (hd() > 1) history.back(); else { V.s = V.s === 'project' || V.s === 'home' ? 'home' : 'project'; render(); } break;
     case 'saveNow': save(true); break;
     case 'menu': settings(); break;
     case 'open': V = { s: 'project', pid: d.id, tab: 'syn', key: null, ctab: 'lead' }; render(); break;
@@ -289,6 +309,20 @@ document.addEventListener('click', async e => {
     case 'renameP': { const pr = DB.projects.find(x => x.id === d.id); const n = await ask('제목 변경', '제목', pr.title); if (n) { pr.title = n; touch(); render(); } else if (n === '' ) { } else { /* cancel */ } break; }
     case 'tab': V.tab = d.t; render(); break;
     case 'edit': V.s = 'edit'; V.key = d.key; render(); window.scrollTo(0, 0); break;
+    case 'goSearch': if (SQ.pid !== p.id) SQ = { q: '', y: 0, open: {}, pid: p.id }; V.s = 'search'; V.key = null; render(); window.scrollTo(0, 0); $('#sq').focus(); break;
+    case 'hit': SQ.y = window.scrollY; jumpTo(d.key, d.path, +d.at, +d.len, d.ct); break;
+    case 'hitMore': SQ.open[d.k] = 1; paintSearch(); break;
+    case 'goFore': V.s = 'fore'; V.key = null; render(); window.scrollTo(0, 0); break;
+    case 'goCast': V.s = 'cast'; V.key = null; render(); window.scrollTo(0, 0); break;
+    case 'castAlias': { const q = castOf(p)[+d.i], n = await ask(q.name + ' — 찾을 이름 (쉼표로 구분)', '예: 홍길동, 길동, 홍 대리', q.words.join(', ')); if (n !== null) { p.alias = p.alias || {}; const w = n.split(',').map(x => x.trim()).filter(Boolean); if (w.length) p.alias[q.name] = w; else delete p.alias[q.name]; R(); } break; }
+    case 'castGo': { const m = [...keyText(p, d.key).matchAll(wordRe(castOf(p)[+d.i].words))][0]; const [k, i] = d.key.split(':'); if (m) jumpTo(d.key, i === undefined ? 'body.' + k : `body.${k === 'ep' ? 'eps' : 'side'}.${i}.x`, m.index, m[0].length); break; }
+    case 'goalSet': goalDlg(); break;
+    case 'goalSave': { const n = id => Math.max(0, parseInt($(id).value.replace(/[^0-9]/g, ''), 10) || 0); p.goal = { ep: n('#gEp'), all: n('#gAll') }; closeModal(); R(); break; }
+    case 'foreF': FF = d.f; render(); break;
+    case 'foreAdd': (p.fore = p.fore || []).unshift({ id: uid(), t: '', plant: '', pay: '' }); FF = 'all'; R(); { const x = $('[data-p="fore.0.t"]'); if (x) x.focus(); } break;
+    case 'foreHere': { const n = await ask('이 화에 심은 복선', '예: 책상 서랍의 낡은 반지'); if (n) { (p.fore = p.fore || []).unshift({ id: uid(), t: n, plant: toRef(p, V.key), pay: '' }); R(); toast('복선 노트에 추가했습니다'); } break; }
+    case 'foreGo': V.s = 'edit'; V.key = d.key; render(); window.scrollTo(0, 0); break;
+    case 'foreDel': { const x = p.fore[+d.i]; if (await confirmBox('이 복선 메모를 삭제할까요?\n설정 → 휴지통에 30일간 보관됩니다.')) { toTrash('fore', '복선 ' + (x.t || '(내용 없음)').slice(0, 20), x, p, +d.i); p.fore.splice(+d.i, 1); R(); } break; }
     case 'ctab': V.ctab = d.t; render(); break;
     case 'addEp': p.body.eps.push({ t: '', x: '' }); R(); break;
     case 'addSide': p.body.side.push({ t: '', x: '' }); R(); break;
@@ -337,6 +371,113 @@ document.addEventListener('click', async e => {
     case 'busan': copyAndOpen('https://nara-speller.co.kr/speller/'); break;
   }
 }, true);
+
+/* ================= 회차 메모 · 복선 · 검색 ================= */
+const memoPath = key => { const [k, i] = key.split(':'); return { pro: 'body.proM', epi: 'body.epiM', ep: `body.eps.${i}.m`, side: `body.side.${i}.m` }[k] || null; };
+const memoOf = (p, key) => { const m = memoPath(key); return (m && getP(p, m)) || ''; };
+const bodyKeys = p => ['pro', ...p.body.eps.map((_, i) => 'ep:' + i), 'epi', ...p.body.side.map((_, i) => 'side:' + i)];
+/* 화 번호가 바뀌어도 복선이 따라가도록 화마다 고유 ID로 연결 */
+function toRef(p, key) { const [k, i] = key.split(':'); if (!i) return key; const e = p.body[k === 'ep' ? 'eps' : 'side'][i]; if (!e.id) e.id = uid(); return k + ':' + e.id; }
+function refKey(p, ref) { if (!ref) return ''; const [k, id] = ref.split(':'); if (!id) return k; const i = p.body[k === 'ep' ? 'eps' : 'side'].findIndex(e => e.id === id); return i < 0 ? null : k + ':' + i; }
+const refName = (p, ref) => { const k = refKey(p, ref); return k === null ? '삭제된 화' : k ? keyName(p, k) : ''; };
+const foreOpen = p => (p.fore || []).filter(x => !x.pay).length;
+let MO = false, FF = 'all', SQ = { q: '', y: 0, open: {}, pid: null };
+function memoBox(p, key) {
+  const mp = memoPath(key); if (!mp) return '';
+  const m = memoOf(p, key), ref = (p.fore || []).filter(x => refKey(p, x.plant) === key || refKey(p, x.pay) === key);
+  return `<details id="memo" ${MO ? 'open' : ''}><summary>회차 메모 · 복선${m.trim() ? '<span class="tag">메모 있음</span>' : ''}${ref.length ? `<span class="tag">복선 ${ref.length}</span>` : ''}</summary><div class="in">${ta(mp, m, '다음에 넣을 것, 고칠 것 (글자수·내보내기에는 포함되지 않음)')}
+    ${ref.map(x => `<div class="sp-item"><span class="tag" style="margin:0 6px 0 0">${refKey(p, x.plant) === key ? '심음' : '회수'}</span>${esc(x.t || '(내용 없음)')}</div>`).join('')}
+    <div class="row" style="margin-top:10px"><button class="sm" style="flex:1" data-act="foreHere">+ 이 화에 심은 복선</button><button class="sm" style="flex:1" data-act="goFore">복선 노트 열기</button></div></div></details><div style="height:4px"></div>`;
+}
+document.addEventListener('toggle', e => { const t = e.target; if (t.id === 'memo') MO = t.open; if (t.open && t.querySelectorAll) t.querySelectorAll('textarea').forEach(grow); }, true);
+function foreView(p) {
+  const all = p.fore || [], n = foreOpen(p);
+  const opts = (ref, none) => { const cur = refKey(p, ref); return `<option value="">${none}</option>` + (cur === null ? '<option value="?" selected>삭제된 화</option>' : '') + bodyKeys(p).map(k => `<option value="${k}" ${k === cur ? 'selected' : ''}>${keyName(p, k)}</option>`).join(''); };
+  const go = (ref, l) => { const k = refKey(p, ref); return k ? `<button class="sm" data-act="foreGo" data-key="${k}">${l}</button>` : ''; };
+  const cards = all.map((x, i) => (FF === 'open' && x.pay) || (FF === 'done' && !x.pay) ? '' : `<div class="card"><div class="row sp" style="margin-bottom:8px"><span class="tag ${x.pay ? 'ok' : 'no'}" style="margin:0">${x.pay ? '회수함' : '미회수'}</span><button class="sm ghost danger" data-act="foreDel" data-i="${i}">삭제</button></div>${ta(`fore.${i}.t`, x.t, '복선 내용 (예: 책상 서랍의 낡은 반지)')}
+    <div class="row" style="align-items:flex-start"><div style="flex:1;min-width:0"><label class="f">심은 화</label><select data-fi="${i}" data-fk="plant">${opts(x.plant, '선택')}</select></div><div style="flex:1;min-width:0"><label class="f">회수한 화</label><select data-fi="${i}" data-fk="pay">${opts(x.pay, '아직 미회수')}</select></div></div>
+    <div class="row" style="margin-top:8px">${go(x.plant, '심은 화 보기')}${go(x.pay, '회수한 화 보기')}</div></div>`).join('');
+  return `<div class="tabs">${[['all', '전체 ' + all.length], ['open', '미회수 ' + n], ['done', '회수 ' + (all.length - n)]].map(([f, l]) => `<button class="${FF === f ? 'on' : ''}" data-act="foreF" data-f="${f}">${l}</button>`).join('')}</div><button style="width:100%;margin-bottom:10px" data-act="foreAdd">+ 복선 추가</button>${cards || '<div class="card mut">' + (all.length ? '해당하는 복선이 없습니다.' : '아직 적어 둔 복선이 없습니다.') + '</div>'}`;
+}
+document.addEventListener('change', e => { const t = e.target, d = t.dataset || {}; if (d.fk === undefined || t.value === '?') return; const p = curP(); p.fore[+d.fi][d.fk] = t.value ? toRef(p, t.value) : ''; touch(); render(); });
+/* 인물 등장 집계: 시놉시스에 적은 이름 기준. 세 글자 한글 이름은 성을 뺀 이름도 함께 셈 */
+function castOf(p) {
+  const s = p.syn, o = [], A = (name, role) => { name = (name || '').trim(); if (name && !o.some(x => x.name === name)) o.push({ name, role, words: (Object.prototype.hasOwnProperty.call(p.alias || {}, name) && p.alias[name]) || (/^[가-힣]{3}$/.test(name) ? [name, name.slice(1)] : [name]) }); };
+  s.lead.forEach((L, i) => A(L.name, '주연 ' + (i + 1)));
+  s.support.forEach(g => g.forEach(sg => sg.people.forEach(q => A(q.name, '조연 · ' + sg.name)))); s.others.forEach(q => A(q.name, '기타'));
+  return o;
+}
+const wordRe = ws => new RegExp([...ws].sort((a, b) => b.length - a.length).map(reEsc).join('|'), 'gi');
+function castView(p) {
+  const cs = castOf(p); if (!cs.length) return `<div class="card">시놉시스 → 등장인물에 이름을 적으면, 화마다 몇 번 나오는지 자동으로 세어 드립니다.<button class="pri" style="width:100%;margin-top:12px" data-act="foreGo" data-key="chars">등장인물 적으러 가기</button></div>`;
+  const ks = bodyKeys(p).map(k => [k, keyText(p, k)]).filter(x => x[1]);
+  return cs.map((q, i) => {
+    const re = wordRe(q.words), h = ks.map(([k, t]) => [k, (t.match(re) || []).length]).filter(x => x[1]), tot = h.reduce((a, x) => a + x[1], 0);
+    return `<details ${i < 2 ? 'open' : ''}><summary>${esc(q.name)}<span class="tag">${esc(q.role)}</span><div class="mut" style="font-weight:400;margin-top:3px">${tot ? `${h.length}개 화 · 총 ${tot.toLocaleString()}번 · ${keyName(p, h[0][0])} ~ ${keyName(p, h[h.length - 1][0])}` : '본문에 아직 나오지 않음'}</div></summary><div class="in">${h.map(([k, n]) => `<button class="ep" data-act="castGo" data-i="${i}" data-key="${k}">${keyName(p, k)} <b>${n}</b></button>`).join('')}<div class="row sp" style="margin-top:8px"><span class="mut">찾는 이름: ${esc(q.words.join(', '))}</span><button class="sm" style="flex:none" data-act="castAlias" data-i="${i}">바꾸기</button></div></div></details>`;
+  }).join('') + '<p class="mut">화를 누르면 처음 나오는 위치로 이동합니다. "그", "그녀" 같은 대명사는 세지 않고, 이름과 같은 글자가 든 다른 단어는 함께 세어질 수 있습니다.</p>';
+}
+/* 목표 글자 수 (공백포함) */
+const epGoal = (p, key) => (/^(ep|side):/.test(key || '') && p.goal && p.goal.ep) || 0;
+const pct = (n, g) => Math.floor(n / g * 100);
+const pbar = (n, g) => `<div class="pb ${n >= g ? 'full' : ''}"><i style="width:${Math.min(100, n / g * 100)}%"></i></div>`;
+function goalCard(p) {
+  const g = p.goal || {}; if (!g.ep && !g.all) return '';
+  const n = totals(p).body.w, all = [...p.body.eps, ...p.body.side], done = all.filter(e => cnt(e.x).w >= g.ep).length;
+  return `<div class="card" style="padding:11px 14px 4px;font-size:13.5px">` + (g.all ? `<div class="row sp"><span>작품 목표</span><span>${n.toLocaleString()} / ${g.all.toLocaleString()}자 · <b>${pct(n, g.all)}%</b></span></div>${pbar(n, g.all)}` : '') + (g.ep ? `<div class="row sp" style="margin-bottom:8px"><span>화별 ${g.ep.toLocaleString()}자</span><span><b>${done}</b> / ${all.length}화 달성</span></div>` : '') + '</div>';
+}
+function goalDlg() {
+  const g = curP().goal || { ep: 3500, all: 0 };
+  modal(`<h3>목표 글자 수</h3><p class="mut">공백포함 기준입니다. 비우거나 0이면 표시하지 않습니다.</p><label class="f">한 화 목표</label><input type="text" inputmode="numeric" id="gEp" value="${g.ep || ''}" placeholder="예: 3500"><label class="f">작품 전체 목표 (본문)</label><input type="text" inputmode="numeric" id="gAll" value="${g.all || ''}" placeholder="예: 300000"><div class="row sp" style="margin-top:14px"><button data-act="close">취소</button><button class="pri" data-act="goalSave">저장</button></div>`);
+}
+/* 검색 대상: 본문·소제목·회차 메모·복선·시놉시스 */
+function sources(p) {
+  const o = [], s = p.syn, A = (g, label, key, path, ct) => { const t = getP(p, path); if (t) o.push({ g, label, key, path, ct: ct || '', text: String(t) }); };
+  bodyKeys(p).forEach(k => { const [a, i] = k.split(':'), nm = keyName(p, k), b = i === undefined ? 'body.' + a : `body.${a === 'ep' ? 'eps' : 'side'}.${i}`; if (i !== undefined) A('본문', nm + ' 소제목', k, b + '.t'); A('본문', nm, k, i === undefined ? b : b + '.x'); });
+  bodyKeys(p).forEach(k => A('메모·복선', keyName(p, k) + ' 메모', k, memoPath(k)));
+  (p.fore || []).forEach((x, i) => A('메모·복선', '복선' + (x.plant ? ' (' + refName(p, x.plant) + ')' : ''), 'fore', `fore.${i}.t`));
+  A('시놉시스', '로그라인', 'logline', 'syn.logline');
+  s.lead.forEach((L, i) => s.leadFields.forEach(f => A('시놉시스', `주연 ${i + 1} ${f.label}`, 'chars', `syn.lead.${i}.${f.id}`, 'lead')));
+  const pq = (l, path, ct) => ['name', 'rel', 'memo'].forEach(k => A('시놉시스', l, 'chars', path + '.' + k, ct));
+  s.support.forEach((g, i) => g.forEach((sg, j) => sg.people.forEach((q, n) => pq('조연 · ' + sg.name, `syn.support.${i}.${j}.people.${n}`, 'sup'))));
+  s.others.forEach((q, n) => pq('기타 관련인', 'syn.others.' + n, 'oth'));
+  [['era', '시대'], ['place', '장소'], ['fantasy', '판타지 설정']].forEach(([k, l]) => A('시놉시스', '배경 · ' + l, 'setting', 'syn.' + k));
+  [['gi', '기'], ['seung', '승'], ['jeon', '전'], ['gyeol', '결']].forEach(([k, l]) => A('시놉시스', '줄거리 · ' + l, 'plot', 'syn.plot.' + k));
+  s.treat.forEach((_, i) => A('시놉시스', 'S#' + (i + 1), 'treat', 'syn.treat.' + i));
+  return o;
+}
+const reEsc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+function findAll(p, q) { const re = new RegExp(reEsc(q), 'gi'); return sources(p).map(s => Object.assign(s, { m: [...s.text.matchAll(re)].map(m => [m.index, m[0].length]) })).filter(s => s.m.length); }
+function paintSearch() {
+  const box = $('#sres'), p = curP(), q = SQ.q.trim(); if (!box) return;
+  if (!q) { box.innerHTML = '<div class="card mut">본문, 소제목, 회차 메모, 복선, 시놉시스를 한 번에 찾습니다. 결과를 누르면 그 위치로 이동합니다.</div>'; return; }
+  const rs = findAll(p, q), tot = rs.reduce((a, r) => a + r.m.length, 0);
+  const one = t => t.replace(/\s+/g, ' ');
+  box.innerHTML = `<div class="mut" style="margin:2px 2px 8px">${tot ? `${rs.length}곳에서 ${tot.toLocaleString()}번` : '찾은 내용이 없습니다.'}</div>` + rs.map(r => {
+    const show = SQ.open[r.path] ? r.m : r.m.slice(0, 3);
+    return `<div class="list"><div class="hh"><span>${esc(r.label)}</span><span class="mut">${r.g} · ${r.m.length}번</span></div>${show.map(([i, l]) => `<div class="hit" data-act="hit" data-key="${r.key}" data-path="${r.path}" data-at="${i}" data-len="${l}" data-ct="${r.ct}">${i > 22 ? '…' : ''}${esc(one(r.text.slice(Math.max(0, i - 22), i)))}<mark>${esc(r.text.substr(i, l))}</mark>${esc(one(r.text.slice(i + l, i + l + 34)))}</div>`).join('')}${show.length < r.m.length ? `<div class="hit mut" data-act="hitMore" data-k="${r.path}">나머지 ${r.m.length - show.length}개 보기</div>` : ''}</div>`;
+  }).join('');
+}
+document.addEventListener('input', e => { if (e.target.id !== 'sq') return; SQ.q = e.target.value; SQ.open = {}; clearTimeout(paintSearch.t); paintSearch.t = setTimeout(paintSearch, 180); });
+function jumpTo(key, path, at, len, ct) {
+  if (key === 'fore') { V.s = 'fore'; V.key = null; FF = 'all'; } else { V.s = 'edit'; V.key = key; if (ct) V.ctab = ct; if (path === memoPath(key)) MO = true; }
+  render();
+  const t = document.querySelector(`[data-p="${path}"]`); if (!t) return;
+  const dt = t.closest('details'); if (dt) dt.open = true;
+  if (t.tagName === 'TEXTAREA') grow(t);
+  requestAnimationFrame(() => flashAt(t, at, len));
+}
+/* 키보드를 띄우지 않고 찾은 위치로 스크롤해 잠깐 표시 */
+function flashAt(t, at, len) {
+  const r = t.getBoundingClientRect(), cs = getComputedStyle(t), m = document.createElement('div');
+  ['fontFamily', 'fontSize', 'fontWeight', 'lineHeight', 'letterSpacing', 'paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft', 'borderTopWidth', 'borderRightWidth', 'borderBottomWidth', 'borderLeftWidth', 'wordBreak'].forEach(k => { m.style[k] = cs[k]; });
+  Object.assign(m.style, { position: 'absolute', boxSizing: 'border-box', borderStyle: 'solid', borderColor: 'transparent', visibility: 'hidden', whiteSpace: 'pre-wrap', overflowWrap: 'break-word', width: r.width + 'px', left: (r.left + window.scrollX) + 'px', top: (r.top + window.scrollY) + 'px' });
+  const sp = document.createElement('span'); sp.textContent = t.value.substr(at, len);
+  m.append(t.value.slice(0, at), sp, t.value.slice(at + len) + '\u200b'); document.body.appendChild(m);
+  const rects = [...sp.getClientRects()].map(q => ({ l: q.left + window.scrollX, t: q.top + window.scrollY, w: q.width, h: q.height })); m.remove();
+  if (!rects.length) return;
+  window.scrollTo(0, Math.max(0, rects[0].t - window.innerHeight * .35));
+  rects.forEach(q => { const f = document.createElement('div'); f.className = 'flash'; Object.assign(f.style, { left: q.l + 'px', top: q.t + 'px', width: q.w + 'px', height: q.h + 'px' }); document.body.appendChild(f); setTimeout(() => { f.style.opacity = 0; }, 2200); setTimeout(() => f.remove(), 3100); });
+}
 
 /* ================= 글자수 표 ================= */
 function showCounts() {
@@ -591,7 +732,7 @@ async function autoSnapTick() {
 }
 function toTrash(type, label, data, p, idx) { DB.trash = DB.trash || []; DB.trash.unshift({ id: uid(), type, label, data, pid: p.id, ptitle: p.title, idx, at: Date.now() }); touch(); }
 const fdt = t => new Date(t).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
-const TYPE_KO = { project: '프로젝트', ep: '화', side: '외전', scene: '트리트먼트 장면' };
+const TYPE_KO = { project: '프로젝트', ep: '화', side: '외전', scene: '트리트먼트 장면', fore: '복선' };
 function trashOpen() {
   const list = DB.trash || [];
   const rows = list.length ? list.map(x => `<div class="sp-item"><b>${esc(x.label)}</b> <span class="mut">${TYPE_KO[x.type] || ''}${x.ptitle ? ' · ' + esc(x.ptitle) : ''} · ${fdt(x.at)}</span><div class="row" style="margin-top:6px"><button class="sm pri" data-act="tRestore" data-id="${x.id}">복원</button><button class="sm danger" data-act="tPurge" data-id="${x.id}">영구 삭제</button></div></div>`).join('') : '<p class="mut">비어 있습니다.</p>';
@@ -611,7 +752,8 @@ function tRestore(id) {
   if (x.type === 'project') { const pr = x.data; if (DB.projects.some(q => q.id === pr.id)) pr.id = uid(); if (DB.deleted) delete DB.deleted[pr.id]; pr.updated = Date.now(); DB.projects.unshift(pr); }
   else {
     const p = DB.projects.find(q => q.id === x.pid); if (!p) { toast('원래 프로젝트가 없어 복원할 수 없습니다'); return; }
-    if (x.type === 'scene') p.syn.treat.splice(Math.min(x.idx, p.syn.treat.length), 0, x.data);
+    if (x.type === 'fore') { p.fore = p.fore || []; p.fore.splice(Math.min(x.idx, p.fore.length), 0, x.data); }
+    else if (x.type === 'scene') p.syn.treat.splice(Math.min(x.idx, p.syn.treat.length), 0, x.data);
     else { const a = x.type === 'ep' ? p.body.eps : p.body.side; a.splice(Math.min(x.idx, a.length), 0, x.data); }
     p.updated = Date.now();
   }
@@ -627,7 +769,7 @@ async function verRestore(id) {
   const p = curP(), rec = (await snapList(p.id)).find(x => x.id === id); if (!rec) return;
   if (!await confirmBox('「' + rec.name + '」(' + fdt(rec.at) + ') 상태로 프로젝트 전체를 되돌립니다.\n지금 상태는 자동으로 저장됩니다.', '되돌리기')) return;
   await snapSave(p, '자동 · 되돌리기 전', 'auto'); const old = await unpack(rec), i = DB.projects.indexOf(p);
-  DB.projects[i] = Object.assign(old, { id: p.id, updated: Date.now() }); V.s = 'project'; touch(); save(); render(); closeModal(); toast('되돌렸습니다');
+  DB.projects[i] = Object.assign(old, { id: p.id, updated: Date.now() }); ['fore', 'goal', 'alias'].forEach(k => { if (old[k] === undefined && p[k] !== undefined) old[k] = p[k]; }); V.s = 'project'; touch(); save(); render(); closeModal(); toast('되돌렸습니다');
 }
 let CMP = null;
 const itemKeys = {
@@ -643,7 +785,7 @@ function setItem(cur, old, label) {
   if (itemKeys[label]) return itemKeys[label].set(cur, old);
   let m = label.match(/^(\d+)화$/), arr = 'eps'; if (!m) { m = label.match(/^외전(\d+)화$/); arr = 'side'; }
   if (!m) return; const i = +m[1] - 1, src = old.body[arr][i];
-  if (src) { if (i < cur.body[arr].length) cur.body[arr][i] = JSON.parse(JSON.stringify(src)); else cur.body[arr].push(JSON.parse(JSON.stringify(src))); }
+  if (src) { if (i < cur.body[arr].length) { cur.body[arr][i].t = src.t; cur.body[arr][i].x = src.x; } else cur.body[arr].push(JSON.parse(JSON.stringify(src))); }
 }
 async function verCompare(id) {
   const p = curP(), rec = (await snapList(p.id)).find(x => x.id === id); if (!rec) return;
