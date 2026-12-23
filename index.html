@@ -68,7 +68,7 @@ tr.grp td{text-align:left;color:var(--mut);font-size:12px;padding-top:12px}
 .chip{display:inline-block;margin:3px 4px 3px 0;padding:5px 10px;border-radius:16px;font-size:13px;border:1px solid var(--line);background:var(--card)}.chip.on{background:var(--mid);color:#fff;border-color:var(--mid)}.toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#1f2723;color:#fff;padding:9px 14px;border-radius:20px;font-size:13px;z-index:30;opacity:0;transition:opacity .2s;pointer-events:none}
 .toast.on{opacity:.95}
 select{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:9px 8px;width:100%;min-width:0}
-.tools{display:flex;gap:6px;margin-bottom:10px}.tools button{background:var(--soft);border-color:var(--soft);font-weight:600;color:var(--acc);flex:1 1 auto;padding:9px 3px;font-size:13.5px;white-space:nowrap}
+.tools{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:10px}.tools button{background:var(--soft);border-color:var(--soft);font-weight:600;color:var(--acc);flex:1 1 auto;padding:9px 3px;font-size:13.5px;white-space:nowrap}
 .rbox{overflow:auto;border:1px solid var(--line);border-radius:14px;background:var(--card);margin-bottom:10px}.rbox svg{display:block}.rbox [data-act]{cursor:pointer}
 .tag{display:inline-block;font-size:11.5px;padding:2px 8px;border-radius:10px;border:1px solid var(--line);color:var(--mut);font-weight:400;margin-left:6px}
 .tag.no{color:var(--warn);border-color:var(--warn)}.tag.ok{color:var(--ok);border-color:var(--ok)}
@@ -78,6 +78,10 @@ select{font:inherit;color:inherit;background:var(--card);border:1px solid var(--
 .pb{height:7px;border-radius:4px;background:var(--line);overflow:hidden;margin:5px 0 10px}.pb i{display:block;height:100%;background:var(--acc2)}.pb.full i{background:var(--ok)}
 .bar .pb{position:absolute;left:0;right:0;top:-3px;height:3px;margin:0;border-radius:0}
 .ep{display:inline-block;margin:3px 4px 3px 0;padding:5px 9px;border-radius:9px;font-size:13px}.ep b{color:var(--acc)}
+.sbh{font-weight:600;font-size:13.5px;color:var(--acc);margin:16px 0 4px}
+.sbr{padding:10px 0;border-top:1px solid var(--line);font-size:14px;line-height:1.6;word-break:break-word}.sbr .mut{margin-right:4px}.sbr.hl{background:rgba(224,160,60,.3);transition:background .8s}
+.sbr mark{background:rgba(224,160,60,.35);color:inherit}
+.sbp{white-space:pre-wrap;font-size:13.5px;line-height:1.6;margin:6px 0}
 .flash{position:absolute;background:rgba(224,160,60,.45);border-radius:3px;pointer-events:none;z-index:4;transition:opacity .8s}
 </style>
 </head>
@@ -228,7 +232,7 @@ function render() {
     if (V.tab === 'syn') list = `<div class="list">${sy.map(([k, l]) => li(k, l)).join('')}</div>`;
     else list = `<div class="list">${li('pro','프롤로그')}${p.body.eps.map((_, i) => li('ep:' + i, (i + 1) + '화')).join('')}${li('epi','에필로그')}${p.body.side.map((_, i) => li('side:' + i, '외전' + (i + 1) + '화')).join('')}</div>
       <div class="row"><button style="flex:1" data-act="addEp">+ 화 추가</button><button style="flex:1" data-act="addSide">+ 외전 추가</button></div>`;
-    a.innerHTML = hdr(p.title, true) + `<div class="wrap"><div class="tools"><button data-act="goSearch">검색</button><button data-act="goFore">복선${foreOpen(p) ? ' ' + foreOpen(p) : ''}</button><button data-act="goCast">인물 등장</button><button data-act="goRel">관계도</button><button data-act="goalSet">목표</button></div>${goalCard(p)}<div class="tabs"><button class="${V.tab==='syn'?'on':''}" data-act="tab" data-t="syn">시놉시스</button><button class="${V.tab==='body'?'on':''}" data-act="tab" data-t="body">본문</button></div>${list}
+    a.innerHTML = hdr(p.title, true) + `<div class="wrap"><div class="tools"><button data-act="goSearch">검색</button><button data-act="goFore">복선${foreOpen(p) ? ' ' + foreOpen(p) : ''}</button><button data-act="goCast">인물 등장</button><button data-act="goRel">관계도</button><button data-act="goSet">설정집</button><button data-act="goalSet">목표</button></div>${goalCard(p)}<div class="tabs"><button class="${V.tab==='syn'?'on':''}" data-act="tab" data-t="syn">시놉시스</button><button class="${V.tab==='body'?'on':''}" data-act="tab" data-t="body">본문</button></div>${list}
       <div class="card mut" style="margin-top:10px">시놉시스 ${t.syn.w.toLocaleString()}자 · 본문 ${t.body.w.toLocaleString()}자 · 전체 ${t.all.w.toLocaleString()}자 <span>(공백포함)</span></div>
       <div class="row" style="margin-top:8px"><button style="flex:1" data-act="counts">글자수 보기</button><button class="pri" style="flex:1" data-act="export">내보내기</button></div>
       <div class="row" style="margin-top:8px"><button style="flex:1" data-act="verSave">버전 저장</button><button style="flex:1" data-act="verList">버전 · 되돌리기</button></div></div>`;
@@ -240,6 +244,8 @@ function render() {
     document.querySelectorAll('textarea').forEach(grow);
   } else if (V.s === 'rel') {
     a.innerHTML = hdr('인물 관계도', true) + `<div class="wrap">${relView(p)}</div>`; relZoom(0);
+  } else if (V.s === 'set') {
+    a.innerHTML = hdr('설정집', true) + `<div class="wrap">${setView(p)}</div>`;
   } else if (V.s === 'cast') {
     a.innerHTML = hdr('인물 등장', true) + `<div class="wrap">${castView(p)}</div>`;
   } else if (V.s === 'edit') {
@@ -282,11 +288,11 @@ function charsEditor(p) {
   const s = p.syn, t = V.ctab;
   const tabs = `<div class="tabs">${[['lead','주연'],['sup','조연'],['oth','기타 관련인']].map(([a, l]) => `<button class="${t === a ? 'on' : ''}" data-act="ctab" data-t="${a}">${l}</button>`).join('')}</div>`;
   if (t === 'lead') {
-    return tabs + kwBox(s) + s.lead.map((L, i) => `<details ${i < 2 || V.openLead === i ? 'open' : ''}><summary>주연 ${i + 1}${L.name ? ' · ' + esc(L.name) : ''}</summary><div class="in">${s.leadFields.map(f => `<label class="f">${esc(f.label)}</label>${ta(`syn.lead.${i}.${f.id}`, L[f.id] || '')}`).join('')}${i >= 2 ? `<button class="sm danger" style="margin-top:10px" data-act="delLead" data-i="${i}">주연 ${i + 1} 삭제</button>` : ''}</div></details>`).join('') +
+    return tabs + kwBox(s) + s.lead.map((L, i) => `<details ${i < 2 || V.openLead === i ? 'open' : ''}><summary>주연 ${i + 1}${L.name ? ' · ' + esc(L.name) : ''}</summary><div class="in">${s.leadFields.map(f => `<label class="f">${esc(f.label)}</label>${ta(`syn.lead.${i}.${f.id}`, L[f.id] || '')}`).join('')}${sbPerson(p, L.name)}${i >= 2 ? `<button class="sm danger" style="margin-top:10px" data-act="delLead" data-i="${i}">주연 ${i + 1} 삭제</button>` : ''}</div></details>`).join('') +
       `<div class="row" style="margin-top:8px"><button style="flex:1" data-act="addLead">+ 주연 추가</button><button style="flex:1" data-act="addField">+ 입력 항목 추가</button></div>` +
       `<div class="mut" style="margin-top:8px">항목 이름을 눌러 지우려면: ${s.leadFields.map(f => `<button class="sm" data-act="delField" data-id="${f.id}">${esc(f.label)} ×</button>`).join(' ')}</div>`;
   }
-  const pp = (path, q) => `<div class="person"><div class="row"><input type="text" data-p="${path}.name" placeholder="이름" value="${esc(q.name)}"><input type="text" data-p="${path}.rel" placeholder="관계" value="${esc(q.rel)}" style="width:42%"></div><div style="height:6px"></div>${ta(path + '.memo', q.memo || '', '메모(나이·성격·역할)')}</div>`;
+  const pp = (path, q) => `<div class="person"><div class="row"><input type="text" data-p="${path}.name" placeholder="이름" value="${esc(q.name)}"><input type="text" data-p="${path}.rel" placeholder="관계" value="${esc(q.rel)}" style="width:42%"></div><div style="height:6px"></div>${ta(path + '.memo', q.memo || '', '메모(나이·성격·역할)')}${sbPerson(p, q.name)}</div>`;
   if (t === 'sup') {
     return tabs + s.lead.map((L, i) => `<div class="card"><b>주연 ${i + 1}${L.name ? ' · ' + esc(L.name) : ''} 관련 조연</b>${s.support[i].map((sg, j) => `<div class="sub"><div class="row sp"><b>${esc(sg.name)}</b><span><button class="sm" data-act="addPerson" data-i="${i}" data-j="${j}">+ 인물</button> <button class="sm ghost danger" data-act="delSub" data-i="${i}" data-j="${j}">그룹삭제</button></span></div>${sg.people.map((q, n) => pp(`syn.support.${i}.${j}.people.${n}`, q) + `<div style="text-align:right;margin-top:-4px"><button class="sm ghost danger" data-act="delPerson" data-i="${i}" data-j="${j}" data-n="${n}">인물 삭제</button></div>`).join('')}</div>`).join('')}<button class="sm" data-act="addSub" data-i="${i}">+ 하위 그룹(예: 학교, 적대)</button></div>`).join('');
   }
@@ -329,6 +335,15 @@ document.addEventListener('click', async e => {
     case 'perInfo': perInfo(d.at); break;
     case 'perEdit': closeModal(); V.s = 'edit'; V.key = 'chars'; V.ctab = d.ct; render(); window.scrollTo(0, 0); break;
     case 'perGo': { const i = castOf(p).findIndex(q => q.name === d.n), k = d.key, m = [...keyText(p, k).matchAll(wordRe(castOf(p)[i].words))][0], [t, x] = k.split(':'); closeModal(); if (m) setTimeout(() => jumpTo(k, x === undefined ? 'body.' + t : `body.${t === 'ep' ? 'eps' : 'side'}.${x}.x`, m.index, m[0].length), 250); break; }
+    case 'goSet': SF = d.key || ''; V.s = 'set'; V.key = null; closeModal(); render(); window.scrollTo(0, 0); break;
+    case 'setNew': setDlg(); break;
+    case 'setFile': $('#sfi').click(); break;
+    case 'setText': { const x = $('#stx').value; if (!x.trim()) { toast('붙여넣은 내용이 없습니다'); break; } setPreview(parseMd(x)); break; }
+    case 'setApply': await setApply(); break;
+    case 'setGo': setGo(d.i, d.key); break;
+    case 'setFix': await setFix(d.i, +d.n); break;
+    case 'setDel': if (await confirmBox('설정집을 앱에서 뺄까요?\n이미 추가된 인물과 복선은 그대로 남고, 지금 상태는 버전으로 저장됩니다.', '빼기')) { await snapSave(p, '자동 · 설정집 빼기 전', 'auto'); delete p.setb; R(); } break;
+    case 'foreNp': p.fore[+d.i].np = !p.fore[+d.i].np; R(); break;
     case 'goCast': V.s = 'cast'; V.key = null; render(); window.scrollTo(0, 0); break;
     case 'castAlias': { const q = castOf(p)[+d.i], n = await ask(q.name + ' — 찾을 이름 (쉼표로 구분)', '예: 홍길동, 길동, 홍 대리', q.words.join(', ')); if (n !== null) { p.alias = p.alias || {}; const w = n.split(',').map(x => x.trim()).filter(Boolean); if (w.length) p.alias[q.name] = w; else delete p.alias[q.name]; R(); } break; }
     case 'castGo': { const m = [...keyText(p, d.key).matchAll(wordRe(castOf(p)[+d.i].words))][0]; const [k, i] = d.key.split(':'); if (m) jumpTo(d.key, i === undefined ? 'body.' + k : `body.${k === 'ep' ? 'eps' : 'side'}.${i}.x`, m.index, m[0].length); break; }
@@ -400,20 +415,20 @@ const foreOpen = p => (p.fore || []).filter(x => !x.pay).length;
 let MO = false, FF = 'all', SQ = { q: '', y: 0, open: {}, pid: null };
 function memoBox(p, key) {
   const mp = memoPath(key); if (!mp) return '';
-  const m = memoOf(p, key), ref = (p.fore || []).filter(x => refKey(p, x.plant) === key || refKey(p, x.pay) === key);
-  return `<details id="memo" ${MO ? 'open' : ''}><summary>회차 메모 · 복선${m.trim() ? '<span class="tag">메모 있음</span>' : ''}${ref.length ? `<span class="tag">복선 ${ref.length}</span>` : ''}</summary><div class="in">${ta(mp, m, '다음에 넣을 것, 고칠 것 (글자수·내보내기에는 포함되지 않음)')}
+  const sbn = sbRows(p).filter(r => r.keys.includes(key)).length, m = memoOf(p, key), ref = (p.fore || []).filter(x => refKey(p, x.plant) === key || refKey(p, x.pay) === key);
+  return `<details id="memo" ${MO ? 'open' : ''}><summary>회차 메모 · 복선${m.trim() ? '<span class="tag">메모 있음</span>' : ''}${ref.length ? `<span class="tag">복선 ${ref.length}</span>` : ''}${sbn ? `<span class="tag">설정집 ${sbn}</span>` : ''}</summary><div class="in">${ta(mp, m, '다음에 넣을 것, 고칠 것 (글자수·내보내기에는 포함되지 않음)')}
     ${ref.map(x => `<div class="sp-item"><span class="tag" style="margin:0 6px 0 0">${refKey(p, x.plant) === key ? '심음' : '회수'}</span>${esc(x.t || '(내용 없음)')}</div>`).join('')}
-    <div class="row" style="margin-top:10px"><button class="sm" style="flex:1" data-act="foreHere">+ 이 화에 심은 복선</button><button class="sm" style="flex:1" data-act="goFore">복선 노트 열기</button></div></div></details><div style="height:4px"></div>`;
+    <div class="row" style="margin-top:10px"><button class="sm" style="flex:1" data-act="foreHere">+ 이 화에 심은 복선</button><button class="sm" style="flex:1" data-act="goFore">복선 노트 열기</button></div>${sbn ? `<button class="sm" style="width:100%;margin-top:8px" data-act="goSet" data-key="${key}">이 화의 설정집 내용 ${sbn}개 보기</button>` : ''}</div></details><div style="height:4px"></div>`;
 }
 document.addEventListener('toggle', e => { const t = e.target; if (t.id === 'memo') MO = t.open; if (t.open && t.querySelectorAll) t.querySelectorAll('textarea').forEach(grow); }, true);
 function foreView(p) {
   const all = p.fore || [], n = foreOpen(p);
   const opts = (ref, none) => { const cur = refKey(p, ref); return `<option value="">${none}</option>` + (cur === null ? '<option value="?" selected>삭제된 화</option>' : '') + bodyKeys(p).map(k => `<option value="${k}" ${k === cur ? 'selected' : ''}>${keyName(p, k)}</option>`).join(''); };
   const go = (ref, l) => { const k = refKey(p, ref); return k ? `<button class="sm" data-act="foreGo" data-key="${k}">${l}</button>` : ''; };
-  const cards = all.map((x, i) => (FF === 'open' && x.pay) || (FF === 'done' && !x.pay) ? '' : `<div class="card"><div class="row sp" style="margin-bottom:8px"><span class="tag ${x.pay ? 'ok' : 'no'}" style="margin:0">${x.pay ? '회수함' : '미회수'}</span><button class="sm ghost danger" data-act="foreDel" data-i="${i}">삭제</button></div>${ta(`fore.${i}.t`, x.t, '복선 내용 (예: 책상 서랍의 낡은 반지)')}
+  const cards = all.map((x, i) => (FF === 'open' && x.pay) || (FF === 'done' && !x.pay) || (FF === 'np' && (x.pay || !x.np)) ? '' : `<div class="card"><div class="row sp" style="margin-bottom:8px"><span class="tag ${x.pay ? 'ok' : 'no'}" style="margin:0">${x.pay ? '회수함' : '미회수'}</span>${x.np !== undefined && !x.pay ? `<button class="sm" data-act="foreNp" data-i="${i}">${x.np ? '거둘 계획 없음' : '거둘 계획 있음'}</button>` : ''}<button class="sm ghost danger" data-act="foreDel" data-i="${i}">삭제</button></div>${ta(`fore.${i}.t`, x.t, '복선 내용 (예: 책상 서랍의 낡은 반지)')}${x.plan !== undefined ? fl('거둘 계획', `fore.${i}.plan`, x.plan) : ''}
     <div class="row" style="align-items:flex-start"><div style="flex:1;min-width:0"><label class="f">심은 화</label><select data-fi="${i}" data-fk="plant">${opts(x.plant, '선택')}</select></div><div style="flex:1;min-width:0"><label class="f">회수한 화</label><select data-fi="${i}" data-fk="pay">${opts(x.pay, '아직 미회수')}</select></div></div>
     <div class="row" style="margin-top:8px">${go(x.plant, '심은 화 보기')}${go(x.pay, '회수한 화 보기')}</div></div>`).join('');
-  return `<div class="tabs">${[['all', '전체 ' + all.length], ['open', '미회수 ' + n], ['done', '회수 ' + (all.length - n)]].map(([f, l]) => `<button class="${FF === f ? 'on' : ''}" data-act="foreF" data-f="${f}">${l}</button>`).join('')}</div><button style="width:100%;margin-bottom:10px" data-act="foreAdd">+ 복선 추가</button>${cards || '<div class="card mut">' + (all.length ? '해당하는 복선이 없습니다.' : '아직 적어 둔 복선이 없습니다.') + '</div>'}`;
+  return `<div class="tabs">${[['all', '전체 ' + all.length], ['open', '미회수 ' + n], ...(all.some(x => x.np) ? [['np', '계획 없음 ' + all.filter(x => x.np && !x.pay).length]] : []), ['done', '회수 ' + (all.length - n)]].map(([f, l]) => `<button class="${FF === f ? 'on' : ''}" data-act="foreF" data-f="${f}">${l}</button>`).join('')}</div><button style="width:100%;margin-bottom:10px" data-act="foreAdd">+ 복선 추가</button>${cards || '<div class="card mut">' + (all.length ? '해당하는 복선이 없습니다.' : '아직 적어 둔 복선이 없습니다.') + '</div>'}`;
 }
 document.addEventListener('change', e => { const t = e.target, d = t.dataset || {}; if (d.fk === undefined || t.value === '?') return; const p = curP(); p.fore[+d.fi][d.fk] = t.value ? toRef(p, t.value) : ''; touch(); render(); });
 /* 인물 등장 집계: 시놉시스에 적은 이름 기준. 세 글자 한글 이름은 성을 뺀 이름도 함께 셈 */
@@ -429,7 +444,7 @@ function castView(p) {
   const ks = bodyKeys(p).map(k => [k, keyText(p, k)]).filter(x => x[1]);
   return cs.map((q, i) => {
     const re = wordRe(q.words), h = ks.map(([k, t]) => [k, (t.match(re) || []).length]).filter(x => x[1]), tot = h.reduce((a, x) => a + x[1], 0);
-    return `<details ${i < 2 ? 'open' : ''}><summary>${esc(q.name)}<span class="tag">${esc(q.role)}</span><div class="mut" style="font-weight:400;margin-top:3px">${tot ? `${h.length}개 화 · 총 ${tot.toLocaleString()}번 · ${keyName(p, h[0][0])} ~ ${keyName(p, h[h.length - 1][0])}` : '본문에 아직 나오지 않음'}</div></summary><div class="in">${h.map(([k, n]) => `<button class="ep" data-act="castGo" data-i="${i}" data-key="${k}">${keyName(p, k)} <b>${n}</b></button>`).join('')}<div class="row sp" style="margin-top:8px"><span class="mut">찾는 이름: ${esc(q.words.join(', '))}</span><button class="sm" style="flex:none" data-act="castAlias" data-i="${i}">바꾸기</button></div></div></details>`;
+    return `<details ${i < 2 ? 'open' : ''}><summary>${esc(q.name)}<span class="tag">${esc(q.role)}</span><div class="mut" style="font-weight:400;margin-top:3px">${tot ? `${h.length}개 화 · 총 ${tot.toLocaleString()}번 · ${keyName(p, h[0][0])} ~ ${keyName(p, h[h.length - 1][0])}` : '본문에 아직 나오지 않음'}</div></summary><div class="in">${h.map(([k, n]) => `<button class="ep" data-act="castGo" data-i="${i}" data-key="${k}">${keyName(p, k)} <b>${n}</b></button>`).join('')}<div class="row sp" style="margin-top:8px"><span class="mut">찾는 이름: ${esc(q.words.join(', '))}</span><button class="sm" style="flex:none" data-act="castAlias" data-i="${i}">바꾸기</button></div>${sbPerson(p, q.name)}</div></details>`;
   }).join('') + '<p class="mut">화를 누르면 처음 나오는 위치로 이동합니다. "그", "그녀" 같은 대명사는 세지 않고, 이름과 같은 글자가 든 다른 단어는 함께 세어질 수 있습니다.</p>';
 }
 /* 인물 관계도: 등장인물 목록에서 매번 새로 그림. 추가 관계 선만 p.rel 에 저장 */
@@ -515,7 +530,7 @@ function perInfo(at) {
   const p = curP(), x = people(p).find(y => y.at === at); if (!x) return; const q = x.q, nm = (q.name || '').trim(), c = castOf(p).find(y => y.name === nm);
   const h = c ? bodyKeys(p).map(k => [k, (keyText(p, k).match(wordRe(c.words)) || []).length]).filter(y => y[1]) : [], rl = relsOf(p).filter(y => y.a.at === at || y.b.at === at);
   const info = x.ct === 'lead' ? p.syn.leadFields.filter(f => f.id !== 'name' && (q[f.id] || '').trim()).map(f => `<label class="f">${esc(f.label)}</label><div style="white-space:pre-wrap">${esc(q[f.id])}</div>`).join('') : (q.memo || '').trim() ? `<div style="white-space:pre-wrap">${esc(q.memo)}</div>` : '';
-  modal(`<h3>${esc(pnm(x))}<span class="tag">${esc(x.role)}</span></h3>${q.rel ? `<p><b>${esc(q.rel)}</b></p>` : ''}${info || '<p class="mut">적어 둔 메모가 없습니다.</p>'}${rl.length ? `<label class="f">관계 선</label>${rl.map(y => `<div>${esc(pnm(y.a.at === at ? y.b : y.a))} — ${esc(y.r.t)}</div>`).join('')}` : ''}
+  modal(`<h3>${esc(pnm(x))}<span class="tag">${esc(x.role)}</span></h3>${q.rel ? `<p><b>${esc(q.rel)}</b></p>` : ''}${info || '<p class="mut">적어 둔 메모가 없습니다.</p>'}${sbPerson(p, nm)}${rl.length ? `<label class="f">관계 선</label>${rl.map(y => `<div>${esc(pnm(y.a.at === at ? y.b : y.a))} — ${esc(y.r.t)}</div>`).join('')}` : ''}
     <label class="f">등장한 화</label>${h.length ? h.map(([k, n]) => `<button class="ep" data-act="perGo" data-n="${esc(nm)}" data-key="${k}">${keyName(p, k)} <b>${n}</b></button>`).join('') : '<div class="mut">본문에 아직 나오지 않음</div>'}
     <div class="row" style="margin-top:14px"><button style="flex:1" data-act="relAdd" data-a="${at}">+ 관계 선</button><button style="flex:1" data-act="perEdit" data-ct="${x.ct}">편집하기</button><button style="flex:1" data-act="close">닫기</button></div>`);
 }
@@ -523,6 +538,187 @@ function relImage() {
   const p = curP(), g = relSvg(p, PRINT, p.title + ' 인물 관계도'), k = Math.min(3, 12000 / g.H), im = new Image(), fail = () => toast('이미지를 만들지 못했습니다');
   im.onload = () => { const c = document.createElement('canvas'); c.width = g.W * k; c.height = g.H * k; c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); c.toBlob(b => { if (!b) return fail(); download(b, p.title.replace(/[\\/:*?"<>|]/g, '_') + '_관계도.png'); toast('이미지로 저장했습니다'); }, 'image/png'); };
   im.onerror = fail; im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(g.svg);
+}
+/* ================= 설정집: Claude에서 만든 문서(워드 · 마크다운)를 읽어 앱에 연결 =================
+   p.setb = { title, at, b: [{k:'h2'|'h3'|'p', x} | {k:'tb', hd:[], rows:[[]]}] } */
+let SF = '', SBN = null;
+const SB_WHO = /^(인물|이름|캐릭터|등장인물)$/, SB_EP = /^(화|회차|위치|심은 곳|심은 화|나온 곳)$/;
+function sbNorm(raw) {
+  const o = raw.filter(b => b.k === 'tb' || (b.x = b.x.trim())); let title = '';
+  const hs = o.filter(b => b.k === 'h');
+  if (hs.length && hs.filter(b => b.l === hs[0].l).length === 1 && hs.every(b => b.l >= hs[0].l)) { title = hs[0].x; o.splice(o.indexOf(hs[0]), 1); }
+  const top = Math.min(...o.filter(b => b.k === 'h').map(b => b.l)), first = o.findIndex(b => b.k === 'h');
+  return { title, b: o.filter((b, i) => !(b.k === 'p' && (first < 0 || i < first) && /·\s*@\S+$/.test(b.x))).map(b => b.k === 'h' ? { k: b.l === top ? 'h2' : 'h3', x: b.x } : b) };
+}
+const sbTable = rows => { const w = rows[0].length; return { k: 'tb', hd: rows[0], rows: rows.slice(1).filter(r => r.some(Boolean)).map(r => Array.from({ length: w }, (_, i) => r[i] || '')) }; };
+function parseMd(txt) {
+  const L = String(txt).replace(/^\ufeff/, '').replace(/\r/g, '').split('\n'), o = [];
+  const cl = s => s.replace(/<br\s*\/?>/gi, '\n').replace(/\*\*(.+?)\*\*/g, '$1').replace(/\[([^\]]+)\]\([^)]+\)/g, '$1').replace(/\\([\\`*_{}[\]()#+\-.!|~<>"])/g, '$1').trim();
+  const row = s => s.trim().replace(/^\|/, '').replace(/(^|[^\\])\|$/, '$1').split(/(?<!\\)\|/).map(cl);
+  for (let i = 0; i < L.length; i++) {
+    const s = L[i]; let m;
+    if ((m = s.match(/^\s{0,3}(#{1,6})\s+(.+?)\s*#*$/))) o.push({ k: 'h', l: m[1].length, x: cl(m[2]) });
+    else if (s.includes('|') && /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/.test(L[i + 1] || '')) { const r = [row(s)]; i += 2; while (i < L.length && L[i].includes('|') && L[i].trim()) r.push(row(L[i++])); i--; o.push(sbTable(r)); }
+    else if (s.includes('\t') && (L[i + 1] || '').split('\t').length === s.split('\t').length) { const n = s.split('\t').length, r = []; while (i < L.length && L[i].split('\t').length === n) r.push(L[i++].split('\t').map(cl)); i--; o.push(sbTable(r)); }
+    else if (s.trim() && !/^\s*([-*_])(\s*\1){2,}\s*$/.test(s)) o.push({ k: 'p', x: cl(s.replace(/^(\s*)[-*+]\s+(\[[ xX]\]\s+)?/, '$1• ').replace(/^\s*>\s?/, '')) });
+  }
+  return sbNorm(o);
+}
+async function unzipOne(buf, name) {
+  const v = new DataView(buf), u = new Uint8Array(buf); let e = buf.byteLength - 22; while (e >= 0 && v.getUint32(e, true) !== 0x06054b50) e--; if (e < 0) throw new Error('zip');
+  let at = v.getUint32(e + 16, true);
+  for (let n = v.getUint16(e + 10, true); n > 0; n--) {
+    const nl = v.getUint16(at + 28, true), nm = new TextDecoder().decode(u.subarray(at + 46, at + 46 + nl));
+    if (nm === name) { const m = v.getUint16(at + 10, true), z = v.getUint32(at + 20, true), h = v.getUint32(at + 42, true), st = h + 30 + v.getUint16(h + 26, true) + v.getUint16(h + 28, true), d = u.subarray(st, st + z); return m === 0 ? new TextDecoder().decode(d) : await new Response(new Blob([d]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text(); }
+    at += 46 + nl + v.getUint16(at + 30, true) + v.getUint16(at + 32, true);
+  }
+  throw new Error('docx');
+}
+async function parseDocx(buf) {
+  const W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main', x = new DOMParser().parseFromString(await unzipOne(buf, 'word/document.xml'), 'application/xml');
+  const txt = n => [...n.getElementsByTagNameNS(W, '*')].map(e => e.localName === 't' ? e.textContent : e.localName === 'tab' && e.parentNode.localName === 'r' ? '\t' : e.localName === 'br' ? '\n' : '').join('');
+  const kids = (n, l) => [...n.children].filter(c => c.localName === l), o = [];
+  const walk = n => [...n.children].forEach(c => {
+    if (c.localName === 'p') { const st = c.getElementsByTagNameNS(W, 'pStyle')[0], s = st ? st.getAttributeNS(W, 'val') : '', m = s.match(/^(?:Heading|제목)\s*(\d)$/i); const t = txt(c); if (m || s === 'Title') o.push({ k: 'h', l: m ? +m[1] : 0, x: t }); else o.push({ k: 'p', x: (c.getElementsByTagNameNS(W, 'numPr').length ? '• ' : '') + t }); }
+    else if (c.localName === 'tbl') { const r = kids(c, 'tr').map(tr => kids(tr, 'tc').map(tc => kids(tc, 'p').map(txt).join('\n').trim())); if (r.length > 1) o.push(sbTable(r)); }
+    else if (c.localName === 'sdt' || c.localName === 'sdtContent') walk(c);
+  });
+  walk(x.getElementsByTagNameNS(W, 'body')[0]); return sbNorm(o.filter(b => b.k !== 'h' || b.x.trim()));
+}
+/* 칸에 적힌 "3화", "7~8화", (화 칸의) "6, 8" 을 본문 위치로 */
+function sbKeys(p, hd, r) {
+  const ks = new Set(), nE = p.body.eps.length, nS = p.body.side.length, ec = hd.findIndex(h => SB_EP.test(h));
+  const add = (a, b, s) => { for (let n = +a; n <= +(b || a) && n - a < 100; n++) if (n > 0 && n <= (s ? nS : nE)) ks.add((s ? 'side:' : 'ep:') + (n - 1)); };
+  (ec < 0 ? r : [r[ec]]).forEach(c => {
+    if (/프롤로그/.test(c)) ks.add('pro'); if (/에필로그/.test(c)) ks.add('epi');
+    if (ec >= 0 && /^[\d\s,~–-]+$/.test(c)) { [...c.matchAll(/(\d+)(?:\s*[~–-]\s*(\d+))?/g)].forEach(m => add(m[1], m[2])); return; }
+    [...c.matchAll(/(외전\s*)?(\d+)(?:\s*화)?(?:\s*[~–-]\s*(\d+))?\s*화/g)].forEach(m => add(m[2], m[3], m[1]));
+  });
+  return [...ks];
+}
+function sbRows(p) {
+  if (!p.setb) return []; const o = [];
+  p.setb.b.forEach((b, i) => { if (b.k === 'tb') b.rows.forEach((r, j) => o.push({ i, j, hd: b.hd, r, keys: sbKeys(p, b.hd, r) })); }); return o;
+}
+const sbNames = c => c.replace(/\([^)]*\)/g, '').split(/[,·\/]/).map(x => x.trim()).filter(x => x && !/^(외전\s*)?\d+[\s~\d-]*화?$|^(프롤로그|에필로그)$/.test(x));
+const sbSame = (a, b) => a === b || (/^[가-힣]{3}$/.test(a) && a.slice(1) === b) || (/^[가-힣]{3}$/.test(b) && b.slice(1) === a);
+const sbAka = r => { const m = r.join(' ').match(/이름이\s*([가-힣]{2,5}?)(?:으로|로)도?\s*적/); return m ? m[1] : ''; };
+const sbTabs = (b, f) => b.filter(x => x.k === 'tb' && f(x.hd));
+const sbPeople = b => sbTabs(b, h => SB_WHO.test(h[0]) && !h.some(x => /말투/.test(x))).flatMap(t => t.rows.map(r => ({ names: sbNames(r[0]), aka: sbAka(r), memo: r.slice(1).filter(x => x && x !== '없음').join('\n') })));
+const sbFores = b => sbTabs(b, h => h.includes('복선')).flatMap(t => { const c = re => t.hd.findIndex(h => re.test(h)), f = c(/^복선$/), pl = c(/거둘|회수/), st = c(/상태/); return t.rows.filter(r => r[f]).map(r => ({ t: r[f], plan: pl < 0 ? '' : r[pl], st: st < 0 ? '' : r[st], hd: t.hd, r })); });
+/* 인물별 설정집 내용: 인물 칸이 그 사람인 줄 + "○○의 말투" 같은 제목 아래의 표 */
+function sbPerson(p, name) {
+  name = (name || '').trim(); if (!p.setb || !name) return ''; const ns = sbNames(name), o = []; let h = '';
+  const aka = new Set(sbPeople(p.setb.b).filter(x => x.aka && ns.some(n => sbSame(n, x.aka))).flatMap(x => x.names));
+  const me = n => ns.some(x => sbSame(x, n)) || aka.has(n);
+  p.setb.b.forEach(b => {
+    if (b.k === 'h2' || b.k === 'h3') { h = b.x; return; } if (b.k !== 'tb') return;
+    if (SB_WHO.test(b.hd[0])) b.rows.forEach(r => { if (sbNames(r[0]).some(me)) b.hd.slice(1).forEach((l, c) => { const v = r[c + 1]; if (v && v !== '없음') o.push([l, v]); }); });
+    else { const m = h.match(/^(\S+)의 .*말투$/); if (m && me(m[1])) o.push([h, b.rows.map(r => r[0] + ': ' + r[1]).join('\n')]); }
+  });
+  return o.length ? `<details style="margin-top:10px"><summary>설정집 내용</summary><div class="in">${o.map(([l, v]) => `<div class="mut">${esc(l)}</div><div class="sbp">${esc(v)}</div>`).join('')}</div></details>` : '';
+}
+/* 오타 줄: [원문 → 고칠 말]. 적힌 횟수보다 많이 나오면 자동으로 고치지 않음 */
+function sbTypo(p, x) {
+  const a = x.hd.findIndex(h => /^(원문|틀린 말)$/.test(h)), f = x.hd.findIndex(h => /^(고칠 말|고친 말)$/.test(h)); if (a < 0 || f < 0) return null;
+  const c = x.r[a].match(/\s*\((\d+)번\)\s*$/), A = (c ? x.r[a].slice(0, c.index) : x.r[a]).split(' / '), F = x.r[f].replace(/\s+\([^)]*\)$/, '').split(' / '), ok = A.length === F.length;
+  return (ok ? A : [x.r[a]]).map((o, n) => {
+    const to = ok ? F[n] : x.r[f], find = ks => ks.flatMap(k => { const t = keyText(p, k) || '', h = []; let i = -1; while (o && (i = t.indexOf(o, i + 1)) >= 0) h.push([k, i]); return h; });
+    let hit = find(x.keys); if (!hit.length) hit = find(bodyKeys(p).filter(k => !x.keys.includes(k)));
+    const auto = ok && !(to.includes('…') && !o.includes('…')) && !to.includes(o) && hit.length <= (c ? +c[1] : 1);
+    return { o, to, hit, auto, done: !hit.length && x.keys.some(k => (keyText(p, k) || '').includes(to)) };
+  });
+}
+const bodyPath = key => { const [k, i] = key.split(':'); return i === undefined ? 'body.' + k : `body.${k === 'ep' ? 'eps' : 'side'}.${i}.x`; };
+function setView(p) {
+  const B = p.setb;
+  if (!B) return `<div class="card"><b>아직 넣은 설정집이 없습니다</b><p class="mut">Claude에서 만든 설정집을 워드(.docx)나 마크다운(.md) 파일로 내려받아 넣으면, 인물·복선·오타 목록이 앱의 해당 화면에 연결됩니다.</p><button class="pri" style="width:100%" data-act="setNew">설정집 넣기</button></div>`;
+  const rows = {}, left = {}; sbRows(p).forEach(x => { if (!SF || x.keys.includes(SF)) rows[x.i + '.' + x.j] = x; });
+  const secs = [{ h: '', o: [], n: 0 }]; let sub = null, pend = [];
+  const chips = x => x.keys.map(k => `<button class="ep" data-act="setGo" data-i="${x.i}.${x.j}" data-key="${k}">${keyName(p, k)}</button>`).join('');
+  B.b.forEach((b, i) => {
+    let S = secs[secs.length - 1];
+    if (b.k === 'h2') { secs.push({ h: b.x, o: [], n: 0 }); sub = null; pend = []; return; }
+    if (b.k === 'h3') { pend = [`<div class="sbh">${esc(b.x)}</div>`]; if (!SF) { S.o.push(...pend); pend = []; } return; }
+    if (b.k === 'p') { if (!SF) S.o.push(`<div class="sbp" data-sb="${i}">${esc(b.x)}</div>`); return; }
+    b.rows.forEach((r, j) => {
+      const x = rows[i + '.' + j]; if (!x) return; if (pend.length) { S.o.push(...pend); pend = []; } S.n++;
+      const ty = sbTypo(p, x); let body;
+      if (ty) body = ty.map((y, n) => { if (y.hit.length) S.left = (S.left || 0) + 1; return `<div class="row sp" style="align-items:flex-start"><span><mark>${esc(y.o)}</mark> → <b>${esc(ty.length > 1 ? y.to : r[b.hd.findIndex(h => /^(고칠 말|고친 말)$/.test(h))])}</b>${y.hit.length > 1 ? ` <span class="mut">${y.hit.length}곳</span>` : ''}</span>${y.hit.length ? (y.auto ? `<button class="sm" style="flex:none" data-act="setFix" data-i="${i}.${j}" data-n="${n}">고치기</button>` : '<span class="tag no" style="flex:none">직접 확인</span>') : `<span class="tag ${y.done ? 'ok' : ''}" style="flex:none">${y.done ? '고침' : '본문에 없음'}</span>`}</div>`; }).join('');
+      else body = r.map((c, n) => !c || (SB_EP.test(b.hd[n]) && x.keys.length && c.replace(/[\d\s,~–화-]/g, '') === '') ? '' : n === 0 ? `<div><b>${esc(c)}</b></div>` : `<div><span class="mut">${esc(b.hd[n])}</span> ${esc(c)}</div>`).join('');
+      S.o.push(`<div class="sbr" data-sb="${i}.${j}">${body}${x.keys.length ? `<div>${chips(x)}</div>` : ''}</div>`);
+    });
+  });
+  const ks = [...new Set(sbRows(p).flatMap(x => x.keys))], all = bodyKeys(p).filter(k => ks.includes(k));
+  const html = secs.filter(s => s.o.length).map(s => s.h ? `<details ${SF || SO[s.h] ? 'open' : ''} data-so="${esc(s.h)}"><summary>${esc(s.h)}${s.n ? `<span class="tag">${s.n}</span>` : ''}${s.left ? `<span class="tag no">남은 오타 ${s.left}</span>` : ''}</summary><div class="in">${s.o.join('')}</div></details>` : `<div class="card">${s.o.join('')}</div>`).join('');
+  return `<div class="mut" style="margin:0 2px 8px">${esc(B.title || '설정집')} · ${new Date(B.at).toLocaleDateString('ko-KR')}에 넣음</div><select id="setf" style="margin-bottom:10px"><option value="">전체 보기</option>${all.map(k => `<option value="${k}" ${k === SF ? 'selected' : ''}>${keyName(p, k)}에 해당하는 내용만</option>`).join('')}</select>${html || '<div class="card mut">이 화에 해당하는 내용이 없습니다.</div>'}
+    <div class="row" style="margin-top:10px"><button style="flex:1" data-act="setNew">새 설정집으로 바꾸기</button><button class="danger" data-act="setDel">빼기</button></div>`;
+}
+const SO = {};
+document.addEventListener('toggle', e => { const h = e.target.dataset && e.target.dataset.so; if (h && !SF) SO[h] = e.target.open; }, true);
+document.addEventListener('change', e => { if (e.target.id === 'setf') { SF = e.target.value; render(); window.scrollTo(0, 0); } });
+function setShow(path) {
+  const m = path.match(/^setb\.b\.(\d+)(?:\.rows\.(\d+))?/), e = document.querySelector(`[data-sb="${m[1]}${m[2] ? '.' + m[2] : ''}"]`); if (!e) return;
+  const d = e.closest('details'); if (d) d.open = true;
+  requestAnimationFrame(() => { window.scrollTo(0, Math.max(0, e.getBoundingClientRect().top + window.scrollY - window.innerHeight * .3)); e.classList.add('hl'); setTimeout(() => e.classList.remove('hl'), 2200); });
+}
+const sbAt = (p, id) => sbRows(p).find(x => x.i + '.' + x.j === id);
+/* 화 버튼: 줄에 인용된 문장이 그 화에 있으면 그 위치로, 없으면 화 첫머리로 */
+function setGo(id, key) {
+  const p = curP(), x = sbAt(p, id); if (!x) return; const t = keyText(p, key) || '', ty = sbTypo(p, x);
+  const oi = x.hd.indexOf('원문'), q = [...(ty ? ty.map(y => y.o) : []), ...(oi >= 0 ? [x.r[oi]] : []), ...x.r.flatMap(c => [...c.matchAll(/["“]([^"”]{2,})["”]/g)].map(m => m[1]))].flatMap(s => [s, s.replace(/^["“]|["”]$/g, ''), s.replace(/["“”.!?…]+$/g, '').replace(/^["“]/, '')]).filter(s => s.length > 1);
+  const s = q.find(s => t.includes(s));
+  if (s) jumpTo(key, bodyPath(key), t.indexOf(s), s.length); else { V.s = 'edit'; V.key = key; render(); window.scrollTo(0, 0); }
+}
+async function setFix(id, n) {
+  const p = curP(), x = sbAt(p, id), y = x && (sbTypo(p, x) || [])[n]; if (!y || !y.auto || !y.hit.length) return;
+  await snapGuard(p, '오타 고치기 전');
+  [...new Set(y.hit.map(h => h[0]))].forEach(k => setP(p, bodyPath(k), keyText(p, k).split(y.o).join(y.to)));
+  const top = window.scrollY; touch(); render(); window.scrollTo(0, top); toast(`${[...new Set(y.hit.map(h => keyName(p, h[0])))].join(', ')}: ${y.to}`);
+}
+function setDlg() {
+  modal(`<h3>설정집 넣기</h3><p class="mut">Claude 문서의 ⋯ 메뉴에서 워드(.docx)나 마크다운(.md)으로 내려받은 파일을 고르세요. 원고는 바뀌지 않습니다.</p><button class="pri" style="width:100%" data-act="setFile">파일 고르기</button><input type="file" id="sfi" hidden>
+    <label class="f">또는 내용 붙여넣기</label><textarea id="stx" rows="5" style="overflow:auto" placeholder="Claude의 답변이나 마크다운을 붙여넣으세요"></textarea><div class="row sp" style="margin-top:12px"><button data-act="close">취소</button><button data-act="setText">붙여넣은 내용 읽기</button></div>`);
+  $('#sfi').onchange = async e => {
+    const f = e.target.files[0]; if (!f) return; e.target.value = '';
+    if (/\.(pdf|hwpx?|doc|xlsx?|pptx?)$/i.test(f.name)) { toast('워드(.docx)나 마크다운(.md) 파일로 받아 주세요'); return; }
+    try { const buf = await f.arrayBuffer(), u = new Uint8Array(buf); const r = u[0] === 0x50 && u[1] === 0x4b ? await parseDocx(buf) : parseMd(new TextDecoder('utf-8', { fatal: true }).decode(buf)); if (!r.title) r.title = f.name.replace(/\.\w+$/, ''); setPreview(r); } catch (x) { toast('설정집으로 읽을 수 없는 파일입니다'); }
+  };
+}
+function setPlan(p, S) {
+  const cur = people(p).filter(x => (x.q.name || '').trim()), old = p.setb ? p.setb.b : [], was = new Set(sbPeople(old).flatMap(x => x.names)), wasF = new Set(sbFores(old).map(x => x.t));
+  const add = [], ren = [], seen = new Set();
+  sbPeople(S.b).forEach(x => { const has = n => cur.find(c => sbNames(c.q.name).some(m => sbSame(m, n)));
+    if (x.names.some(has)) return; const o = x.aka && has(x.aka);
+    if (o) { const c = o.q.name.trim(), nw = x.names[0]; ren.push({ q: o.q, from: c, to: /^[가-힣]{3}$/.test(c) && /^[가-힣]{2}$/.test(nw) ? c[0] + nw : nw }); return; }
+    const nm = x.names.join(', '); if (nm && !seen.has(nm)) { seen.add(nm); add.push({ name: nm, memo: x.memo, old: x.names.some(n => was.has(n)) }); } });
+  const F = sbFores(S.b), mine = t => (p.fore || []).find(y => y.sb === t || y.t === t);
+  return { add, ren, fNew: F.filter(x => !mine(x.t) && !wasF.has(x.t)), fUpd: F.filter(x => mine(x.t)) };
+}
+function setPreview(S) {
+  const p = curP(); if (!S.b.length) { toast('읽을 내용이 없습니다'); return; }
+  const P = SBN = Object.assign(setPlan(p, S), { S, pid: p.id }), sy = p.syn, bare = t => t.replace(/\([^)]*\)/g, '').trim();
+  const oth = !S.title.includes(bare(p.title)) && DB.projects.find(x => x !== p && bare(x.title).length > 1 && S.title.includes(bare(x.title)));
+  const ty = S.b.filter(b => b.k === 'tb' && b.hd.includes('원문') && b.hd.includes('고칠 말')).reduce((a, b) => a + b.rows.length, 0);
+  const op = o => `<option value="">추가 안 함</option><option value="o" ${o ? '' : 'selected'}>기타 관련인</option>` + sy.support.map((g, i) => sy.lead[i] ? g.map((sg, j) => `<option value="${i}.${j}">${esc((sy.lead[i].name || '').trim() || '주연 ' + (i + 1))} · ${esc(sg.name)}</option>`).join('') : '').join('');
+  modal(`<h3>${esc(S.title || '설정집')}</h3>${oth ? `<p style="color:var(--warn)">「${esc(oth.title)}」의 설정집으로 보입니다. 지금 열린 프로젝트는 「${esc(p.title)}」입니다.</p>` : ''}
+    <p>${[`항목 ${S.b.filter(b => b.k === 'h2').length}개`, P.fNew.length && `새 복선 ${P.fNew.length}개를 복선 노트에 추가`, P.fUpd.length && `이미 있는 복선 ${P.fUpd.length}개는 계획만 갱신`, ty && `오타 ${ty}줄`].filter(Boolean).map(esc).join('<br>')}</p>
+    ${P.add.length ? `<b>목록에 없는 인물 ${P.add.length}명</b><p class="mut" style="margin:4px 0">어디에 넣을지 고르세요. 이미 있는 인물의 메모는 바뀌지 않고, 설정집 내용이 따로 보입니다.</p>${P.add.map((x, i) => `<div class="row" style="padding:5px 0"><span style="flex:1;min-width:0">${esc(x.name)}</span><select style="width:56%" id="sa${i}" aria-label="${esc(x.name)} 넣을 곳">${op(x.old)}</select></div>`).join('')}` : ''}
+    ${P.ren.length ? `<b style="display:block;margin-top:12px">이름이 다른 인물</b>${P.ren.map((x, i) => `<label class="opt"><input type="checkbox" id="sr${i}"><span>목록의 "${esc(x.from)}"을(를) "${esc(x.to)}"(으)로 바꾸기</span></label>`).join('')}` : ''}
+    <div class="row sp" style="margin-top:14px"><button data-act="close">취소</button><button class="pri" data-act="setApply">${p.setb ? '바꾸기' : '넣기'}</button></div>`);
+  $('#modal .box').scrollTop = 0;
+}
+async function setApply() {
+  const p = curP(), P = SBN; if (!P || !p || P.pid !== p.id) return; SBN = null;
+  const at = P.add.map((_, i) => $('#sa' + i).value), rn = P.ren.map((_, i) => $('#sr' + i).checked); closeModal();
+  await snapSave(p, '자동 · 설정집 넣기 전', 'auto');
+  P.add.forEach((x, i) => { const w = at[i]; if (!w) return; const q = { name: x.name, rel: '', memo: x.memo }; if (w === 'o') p.syn.others.push(q); else { const [a, b] = w.split('.'); p.syn.support[a][b].people.push(q); } });
+  P.ren.forEach((x, i) => { if (!rn[i]) return; if (p.alias && p.alias[x.from]) { p.alias[x.to] = p.alias[x.from]; delete p.alias[x.from]; } x.q.name = x.to; });
+  p.fore = p.fore || [];
+  const np = x => /없음/.test(x.st), ref = k => k ? toRef(p, k) : '';
+  p.fore.push(...P.fNew.map(x => { const ks = sbKeys(p, x.hd, x.r), done = /거둠|회수함|회수 완료/.test(x.st), pk = done && sbKeys(p, ['화'], [x.plan])[0]; return { id: uid(), t: x.t, sb: x.t, plan: x.plan, pl0: x.plan, np: np(x), plant: ref(ks[0]), pay: ref(pk) }; }));
+  P.fUpd.forEach(x => { const y = p.fore.find(z => z.sb === x.t || z.t === x.t); if (y.plan === undefined || y.plan === y.pl0) y.plan = x.plan; y.pl0 = x.plan; y.sb = x.t; if (x.st) y.np = np(x); });
+  p.setb = { title: P.S.title, at: Date.now(), b: P.S.b }; SF = ''; V.s = 'set'; V.key = null; touch(); save(); render(); window.scrollTo(0, 0); toast('설정집을 넣었습니다');
 }
 /* 목표 글자 수 (공백포함) */
 const epGoal = (p, key) => (/^(ep|side):/.test(key || '') && p.goal && p.goal.ep) || 0;
@@ -542,7 +738,7 @@ function sources(p) {
   const o = [], s = p.syn, A = (g, label, key, path, ct) => { const t = getP(p, path); if (t) o.push({ g, label, key, path, ct: ct || '', text: String(t) }); };
   bodyKeys(p).forEach(k => { const [a, i] = k.split(':'), nm = keyName(p, k), b = i === undefined ? 'body.' + a : `body.${a === 'ep' ? 'eps' : 'side'}.${i}`; if (i !== undefined) A('본문', nm + ' 소제목', k, b + '.t'); A('본문', nm, k, i === undefined ? b : b + '.x'); });
   bodyKeys(p).forEach(k => A('메모·복선', keyName(p, k) + ' 메모', k, memoPath(k)));
-  (p.fore || []).forEach((x, i) => A('메모·복선', '복선' + (x.plant ? ' (' + refName(p, x.plant) + ')' : ''), 'fore', `fore.${i}.t`));
+  (p.fore || []).forEach((x, i) => ['t', 'plan'].forEach(k => A('메모·복선', (k === 't' ? '복선' : '복선 거둘 계획') + (x.plant ? ' (' + refName(p, x.plant) + ')' : ''), 'fore', `fore.${i}.${k}`)));
   A('시놉시스', '로그라인', 'logline', 'syn.logline');
   s.lead.forEach((L, i) => s.leadFields.forEach(f => A('시놉시스', `주연 ${i + 1} ${f.label}`, 'chars', `syn.lead.${i}.${f.id}`, 'lead')));
   const pq = (l, path, ct) => ['name', 'rel', 'memo'].forEach(k => A('시놉시스', l, 'chars', path + '.' + k, ct));
@@ -551,13 +747,14 @@ function sources(p) {
   [['era', '시대'], ['place', '장소'], ['fantasy', '판타지 설정']].forEach(([k, l]) => A('시놉시스', '배경 · ' + l, 'setting', 'syn.' + k));
   [['gi', '기'], ['seung', '승'], ['jeon', '전'], ['gyeol', '결']].forEach(([k, l]) => A('시놉시스', '줄거리 · ' + l, 'plot', 'syn.plot.' + k));
   s.treat.forEach((_, i) => A('시놉시스', 'S#' + (i + 1), 'treat', 'syn.treat.' + i));
+  { let h = ''; ((p.setb && p.setb.b) || []).forEach((b, i) => { if (b.k === 'h2' || b.k === 'h3') h = b.x; else if (b.k === 'p') A('설정집', h || '설정집', 'set', `setb.b.${i}.x`); else b.rows.forEach((r, j) => r.forEach((_, c) => A('설정집', h || '설정집', 'set', `setb.b.${i}.rows.${j}.${c}`))); }); }
   return o;
 }
 const reEsc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 function findAll(p, q) { const re = new RegExp(reEsc(q), 'gi'); return sources(p).map(s => Object.assign(s, { m: [...s.text.matchAll(re)].map(m => [m.index, m[0].length]) })).filter(s => s.m.length); }
 function paintSearch() {
   const box = $('#sres'), p = curP(), q = SQ.q.trim(); if (!box) return;
-  if (!q) { box.innerHTML = '<div class="card mut">본문, 소제목, 회차 메모, 복선, 시놉시스를 한 번에 찾습니다. 결과를 누르면 그 위치로 이동합니다.</div>'; return; }
+  if (!q) { box.innerHTML = '<div class="card mut">본문, 소제목, 회차 메모, 복선, 시놉시스, 설정집을 한 번에 찾습니다. 결과를 누르면 그 위치로 이동합니다.</div>'; return; }
   const rs = findAll(p, q), tot = rs.reduce((a, r) => a + r.m.length, 0);
   const one = t => t.replace(/\s+/g, ' ');
   box.innerHTML = `<div class="mut" style="margin:2px 2px 8px">${tot ? `${rs.length}곳에서 ${tot.toLocaleString()}번` : '찾은 내용이 없습니다.'}</div>` + rs.map(r => {
@@ -567,6 +764,7 @@ function paintSearch() {
 }
 document.addEventListener('input', e => { if (e.target.id !== 'sq') return; SQ.q = e.target.value; SQ.open = {}; clearTimeout(paintSearch.t); paintSearch.t = setTimeout(paintSearch, 180); });
 function jumpTo(key, path, at, len, ct) {
+  if (key === 'set') { SF = ''; V.s = 'set'; V.key = null; render(); setShow(path); return; }
   if (key === 'fore') { V.s = 'fore'; V.key = null; FF = 'all'; } else { V.s = 'edit'; V.key = key; if (ct) V.ctab = ct; if (path === memoPath(key)) MO = true; }
   render();
   const t = document.querySelector(`[data-p="${path}"]`); if (!t) return;
@@ -877,7 +1075,7 @@ async function verRestore(id) {
   const p = curP(), rec = (await snapList(p.id)).find(x => x.id === id); if (!rec) return;
   if (!await confirmBox('「' + rec.name + '」(' + fdt(rec.at) + ') 상태로 프로젝트 전체를 되돌립니다.\n지금 상태는 자동으로 저장됩니다.', '되돌리기')) return;
   await snapSave(p, '자동 · 되돌리기 전', 'auto'); const old = await unpack(rec), i = DB.projects.indexOf(p);
-  DB.projects[i] = Object.assign(old, { id: p.id, updated: Date.now() }); carryIds(old, p); ['fore', 'goal', 'alias', 'rel'].forEach(k => { if (old[k] === undefined && p[k] !== undefined) old[k] = p[k]; }); V.s = 'project'; touch(); save(); render(); closeModal(); toast('되돌렸습니다');
+  DB.projects[i] = Object.assign(old, { id: p.id, updated: Date.now() }); carryIds(old, p); ['fore', 'goal', 'alias', 'rel', 'setb'].forEach(k => { if (old[k] === undefined && p[k] !== undefined) old[k] = p[k]; }); V.s = 'project'; touch(); save(); render(); closeModal(); toast('되돌렸습니다');
 }
 let CMP = null;
 const itemKeys = {
