@@ -83,10 +83,24 @@ select{font:inherit;color:inherit;background:var(--card);border:1px solid var(--
 .sbr mark{background:rgba(224,160,60,.35);color:inherit}
 .sbp{white-space:pre-wrap;font-size:13.5px;line-height:1.6;margin:6px 0}
 .flash{position:absolute;background:rgba(224,160,60,.45);border-radius:3px;pointer-events:none;z-index:4;transition:opacity .8s}
+/* 자료 창: 본문을 쓰면서 보는 창. 폰은 아래 절반, 넓은 화면은 오른쪽 */
+#ref{position:fixed;left:0;right:0;bottom:0;height:56vh;height:56dvh;max-width:520px;margin:0 auto;z-index:8;background:var(--bg);border-top:1px solid var(--line);border-radius:16px 16px 0 0;box-shadow:0 -6px 24px rgba(0,0,0,.18);display:none;flex-direction:column}
+body.ref-on #ref{display:flex}body.ref-on #app{padding-bottom:62vh}
+#ref .rh{display:flex;gap:8px;padding:10px 12px 8px}#ref .rh input{flex:1;min-width:0;padding:8px 10px}#ref .rh button{flex:none}
+#ref .tabs{padding:0 12px;margin-bottom:8px}#ref .tabs button{padding:8px 2px;font-size:13.5px;white-space:nowrap}
+#rfb{flex:1;overflow:auto;padding:0 12px calc(16px + env(safe-area-inset-bottom));overscroll-behavior:contain}
+#rfb h4{margin:14px 0 6px;font-size:13px;color:var(--acc)}#rfb h4:first-child{margin-top:4px}
+#rfb .tx{white-space:pre-wrap;word-break:break-word;line-height:1.65;font-size:14px}
+#rfb details>summary{padding:10px 12px}#rfb .fo{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:8px;font-size:14px;line-height:1.55}
+#rfb .fo.due{border-color:var(--warn)}
+#rfb mark{background:rgba(224,160,60,.4);color:inherit}
+.dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:#ffd98a;margin-left:5px;vertical-align:2px}
+@media(min-width:960px){body.ref-on #app{margin-left:calc(50% - 470px);padding-bottom:84px}body.ref-on .bar{margin-left:calc(50% - 470px)}#ref{left:calc(50% + 66px);right:auto;width:400px;margin:0;top:14px;bottom:14px;height:auto;border:1px solid var(--line);border-radius:16px}}
 </style>
 </head>
 <body>
 <div id="app"></div>
+<div id="ref"></div>
 <div id="modal"></div>
 <div class="toast" id="toast"></div>
 <script>
@@ -209,6 +223,7 @@ window.addEventListener('popstate', e => {
   const st = e.state;
   if (pend) { flushH(); return; }
   if (mEnt) { mEnt = false; $('#modal').classList.remove('on'); $('#modal').innerHTML = ''; return; }
+  if (rEnt) { rEnt = false; refHide(); return; }
   if (st && st.guard) { history.back(); return; }
   if (st && st.V) { popping = true; const toSearch = st.V.s === 'search' && V.s !== 'search'; const t = V.tab, c = V.ctab; V = Object.assign({}, st.V, { tab: t || st.V.tab, ctab: c || st.V.ctab }); render(); popping = false; if (toSearch) window.scrollTo(0, SQ.y); }
 });
@@ -234,6 +249,7 @@ const hdr = (title, back) => `<header class="top">${back ? '<button class="ghost
 function render() {
   if (V.pid && !curP()) V = { s: 'home' };
   if (V.s === 'edit') { try { keyText(curP(), V.key); } catch (e) { V.s = 'project'; } }
+  if (RO && (V.s !== 'edit' || V.pid + V.key !== RO)) refClose(true);
   { const sig = V.s + '|' + V.pid + '|' + V.key;
     if (navSig === '') { try { history.replaceState({ V: { s: 'home' }, d: 0, guard: 1 }, ''); history.pushState({ V: Object.assign({}, V), d: 1 }, ''); } catch (e) { } }
     else if (sig !== navSig && !popping) hist(() => ({ V: Object.assign({}, V), d: hd() + 1 }));
@@ -270,7 +286,7 @@ function render() {
     a.innerHTML = hdr('인물 등장', true) + `<div class="wrap">${castView(p)}</div>`;
   } else if (V.s === 'edit') {
     a.innerHTML = hdr(keyName(p, V.key), true) + `<div class="wrap">${memoBox(p, V.key)}${editor(p, V.key)}</div>` +
-      `<div class="bar"><div class="cnt" id="cc"></div><button class="sm" data-act="spell">맞춤법</button><button class="sm" data-act="fsm">가−</button><button class="sm" data-act="fsp">가+</button></div>`;
+      `<div class="bar"><div class="cnt" id="cc"></div>${memoPath(V.key) ? `<button class="sm pri" data-act="refOpen">자료${foreDue(p, V.key).length ? '<span class="dot"></span>' : ''}</button>` : ''}<button class="sm" data-act="spell">맞춤법</button><button class="sm" data-act="fsm">가−</button><button class="sm" data-act="fsp">가+</button></div>`;
     document.querySelectorAll('textarea').forEach(grow); updCount();
   }
   paintStatus();
@@ -323,6 +339,8 @@ function charsEditor(p) {
 document.addEventListener('input', e => {
   const t = e.target, path = t.dataset && t.dataset.p; if (!path) return;
   const p = curP(); setP(p, path, t.value); if (t.tagName === 'TEXTAREA') grow(t); touch(); updCount();
+  document.querySelectorAll(`[data-p="${CSS.escape(path)}"]`).forEach(x => { if (x !== t) { x.value = t.value; if (x.offsetParent) grow(x); } });
+  if (RO && t.classList.contains('page')) { clearTimeout(refPaint.t); refPaint.t = setTimeout(() => { if (RO && !$('#ref').contains(document.activeElement)) refPaint(); }, 900); }
 });
 document.addEventListener('click', async e => {
   const el = e.target.closest('[data-act]'); if (!el || $('#modal').classList.contains('on') && !el.closest('#modal')) return;
@@ -331,7 +349,7 @@ document.addEventListener('click', async e => {
   e.stopPropagation();
   const R = () => { touch(); render(); };
   switch (a) {
-    case 'back': if (hd() > 1) history.back(); else { V.s = V.s === 'project' || V.s === 'home' ? 'home' : 'project'; render(); } break;
+    case 'back': if (rEnt && !pend) { rEnt = false; refHide(); history.go(-2); break; } if (hd() > 1) history.back(); else { V.s = V.s === 'project' || V.s === 'home' ? 'home' : 'project'; render(); } break;
     case 'saveNow': save(true); break;
     case 'menu': settings(); break;
     case 'open': V = { s: 'project', pid: d.id, tab: 'syn', key: null, ctab: 'lead' }; render(); break;
@@ -416,6 +434,11 @@ document.addEventListener('click', async e => {
     case 'tRestore': tRestore(d.id); break;
     case 'tPurge': if (await confirmBox('영구 삭제할까요? 되돌릴 수 없습니다.')) { DB.trash = DB.trash.filter(x => x.id !== d.id); touch(); trashOpen(); } break;
     case 'svRestore': svRestore(d.id); break;
+    case 'refOpen': refOpen(); break;
+    case 'refClose': refClose(); break;
+    case 'refTab': RT = d.t; REFQ = ''; refPaint(true); break;
+    case 'refPay': { const x = p.fore[+d.i]; x.pay = x.pay ? '' : toRef(p, V.key); touch(); refPaint(); toast(x.pay ? '거둔 복선으로 표시했습니다' : '되돌렸습니다'); break; }
+    case 'refAdd': { const n = $('#rfn').value.trim(); if (!n) { $('#rfn').focus(); break; } (p.fore = p.fore || []).unshift({ id: uid(), t: n, plant: toRef(p, V.key), pay: '' }); touch(); refPaint(); toast('이 화에 심은 복선으로 적었습니다'); break; }
     case 'saveEmail': DB.email = $('#em').value.trim(); touch(); save(); toast('이메일을 등록했습니다'); break;
     case 'fix': applyFix(+d.n); break;
     case 'naver': copyAndOpen('https://search.naver.com/search.naver?query=' + encodeURIComponent('맞춤법 검사기')); break;
@@ -792,18 +815,103 @@ function jumpTo(key, path, at, len, ct) {
   if (t.tagName === 'TEXTAREA') grow(t);
   requestAnimationFrame(() => flashAt(t, at, len));
 }
-/* 키보드를 띄우지 않고 찾은 위치로 스크롤해 잠깐 표시 */
-function flashAt(t, at, len) {
+/* 글상자 안 글자의 화면 위치 */
+function rectsAt(t, at, len) {
   const r = t.getBoundingClientRect(), cs = getComputedStyle(t), m = document.createElement('div');
   ['fontFamily', 'fontSize', 'fontWeight', 'lineHeight', 'letterSpacing', 'paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft', 'borderTopWidth', 'borderRightWidth', 'borderBottomWidth', 'borderLeftWidth', 'wordBreak'].forEach(k => { m.style[k] = cs[k]; });
   Object.assign(m.style, { position: 'absolute', boxSizing: 'border-box', borderStyle: 'solid', borderColor: 'transparent', visibility: 'hidden', whiteSpace: 'pre-wrap', overflowWrap: 'break-word', width: r.width + 'px', left: (r.left + window.scrollX) + 'px', top: (r.top + window.scrollY) + 'px' });
   const sp = document.createElement('span'); sp.textContent = t.value.substr(at, len);
   m.append(t.value.slice(0, at), sp, t.value.slice(at + len) + '\u200b'); document.body.appendChild(m);
-  const rects = [...sp.getClientRects()].map(q => ({ l: q.left + window.scrollX, t: q.top + window.scrollY, w: q.width, h: q.height })); m.remove();
-  if (!rects.length) return;
+  const rects = [...sp.getClientRects()].map(q => ({ l: q.left + window.scrollX, t: q.top + window.scrollY, w: q.width, h: q.height })); m.remove(); return rects;
+}
+/* 키보드를 띄우지 않고 찾은 위치로 스크롤해 잠깐 표시 */
+function flashAt(t, at, len) {
+  const rects = rectsAt(t, at, len); if (!rects.length) return;
   window.scrollTo(0, Math.max(0, rects[0].t - window.innerHeight * .35));
   rects.forEach(q => { const f = document.createElement('div'); f.className = 'flash'; Object.assign(f.style, { left: q.l + 'px', top: q.t + 'px', width: q.w + 'px', height: q.h + 'px' }); document.body.appendChild(f); setTimeout(() => { f.style.opacity = 0; }, 2200); setTimeout(() => f.remove(), 3100); });
 }
+
+/* ================= 자료 창: 본문 화면을 떠나지 않고 인물·복선·줄거리 보기 ================= */
+let RO = '', RT = 'now', REFQ = '', rEnt = false; const ROP = {}, refSt = () => ({ V: Object.assign({}, V), d: hd(), m: 1 });
+const refKeys = p => ['pro', ...p.body.eps.map((_, i) => 'ep:' + i), 'epi', ...p.body.side.map((_, i) => 'side:' + i)];
+/* 거둘 계획에 이 화가 적혀 있는데 아직 안 거둔 복선 */
+const foreDue = (p, key) => (p.fore || []).filter(x => !x.pay && x.plan && sbKeys(p, ['화'], [String(x.plan)]).includes(key));
+function refOpen() {
+  const t = $('textarea.page'), a = t ? t.selectionStart : 0, b = t ? t.selectionEnd : 0, sel = t ? t.value.slice(a, b).trim() : '';
+  REFQ = sel && sel.length <= 20 && !/\n/.test(sel) ? sel : ''; RT = 'now'; RO = V.pid + V.key;
+  const wide = matchMedia('(min-width:960px)').matches; if (t && !wide) t.blur();
+  document.body.classList.add('ref-on'); refPaint(true);
+  if (!rEnt) { rEnt = true; hist(refSt); }
+  if (t && !wide && t.value) { const r = rectsAt(t, Math.max(0, b - 1), 1)[0]; if (r && (r.t < window.scrollY + 60 || r.t + r.h > window.scrollY + window.innerHeight * .42)) window.scrollTo(0, Math.max(0, r.t - window.innerHeight * .26)); }
+}
+function refHide() { RO = ''; clearTimeout(refPaint.t); document.body.classList.remove('ref-on'); $('#ref').innerHTML = ''; }
+function refClose(quiet) {
+  if (!RO) return; const t = $('textarea.page'); refHide();
+  if (rEnt) { rEnt = false; const n = pendQ.indexOf(refSt); if (n >= 0) pendQ.splice(n, 1); else { pend = true; try { history.back(); } catch (e) { } setTimeout(flushH, 500); } }
+  if (!quiet && t) t.focus({ preventScroll: true });
+}
+function refPaint(top) {
+  const p = curP(), box = $('#ref'); if (!p || !RO) return;
+  const n = foreOpen(p), tabs = [['now', '이 화'], ['who', '인물'], ['fore', '복선' + (n ? ' ' + n : '')], ['plot', '줄거리']];
+  if (!$('#rfq')) box.innerHTML = `<div class="rh"><input type="text" id="rfq" placeholder="이름·단어 찾기" autocomplete="off" enterkeyhint="search"><button class="pri" data-act="refClose">이어쓰기</button></div><div class="tabs" id="rft"></div><div id="rfb"></div>`;
+  if ($('#rfq').value.trim() !== REFQ) $('#rfq').value = REFQ;
+  $('#rft').innerHTML = tabs.map(([t, l]) => `<button class="${!REFQ && RT === t ? 'on' : ''}" data-act="refTab" data-t="${t}">${l}</button>`).join('');
+  const b = $('#rfb'), y = b.scrollTop;
+  b.innerHTML = REFQ ? refFind(p, REFQ) : { now: refNow, who: refWho, fore: refFore, plot: refPlot }[RT](p);
+  b.querySelectorAll('textarea').forEach(grow); b.scrollTop = top ? 0 : y;
+}
+const refDet = (id, sum, body, open) => `<details data-ro="${esc(id)}" ${(ROP[id] === undefined ? open : ROP[id]) ? 'open' : ''}><summary>${sum}</summary><div class="in">${body}</div></details>`;
+document.addEventListener('toggle', e => { const i = e.target.dataset && e.target.dataset.ro; if (i) { ROP[i] = e.target.open; } }, true);
+/* 인물 한 명: 역할·성격·말투·관계·최근 나온 화를 한 카드에 */
+function refPer(p, x, open) {
+  const q = x.q, nm = (q.name || '').trim(), c = castOf(p).find(y => y.name === nm), re = c && wordRe(c.words);
+  const last = c ? refKeys(p).filter(k => k !== V.key && (keyText(p, k) || '').match(re)) : [], rl = relsOf(p).filter(y => y.a.at === x.at || y.b.at === x.at);
+  const F = x.ct === 'lead' ? p.syn.leadFields.filter(f => f.id !== 'name' && String(q[f.id] || '').trim()).map(f => [f.label, q[f.id]]) : String(q.memo || '').trim() ? [['메모', q.memo]] : [];
+  const body = F.map(([l, v]) => `<div class="mut">${esc(l)}</div><div class="tx">${esc(v)}</div>`).join('') + rl.map(y => `<div class="tx"><span class="mut">관계</span> ${esc(pnm(y.a.at === x.at ? y.b : y.a))} — ${esc(y.r.t)}</div>`).join('') + sbPerson(p, nm).replace('<details', `<details data-ro="sb-${esc(x.at)}" ${ROP['sb-' + x.at] === false ? '' : 'open'}`) + (last.length ? `<div class="mut" style="margin-top:8px">다른 화: ${last.length}개 화에 나옴 · 마지막 ${keyName(p, last[last.length - 1])}</div>` : '');
+  return refDet('p-' + x.at, `${esc(pnm(x))}<span class="tag">${esc(x.role)}</span>${q.rel ? `<span class="mut" style="font-weight:400;margin-left:6px">${esc(q.rel)}</span>` : ''}`, body || '<div class="mut">적어 둔 내용이 없습니다.</div>', open);
+}
+const refIn = (p, key) => { const t = keyText(p, key) || '', c = castOf(p); return t ? people(p).filter(x => { const y = c.find(z => z.name === (x.q.name || '').trim()); return y && t.match(wordRe(y.words)); }) : []; };
+function refForeCard(p, x) {
+  const i = p.fore.indexOf(x), due = foreDue(p, V.key).includes(x), here = refKey(p, x.pay) === V.key;
+  return `<div class="fo ${due ? 'due' : ''}"><div class="tx">${esc(x.t || '(내용 없음)')}</div>${x.plan ? `<div class="mut">거둘 계획: ${esc(x.plan)}</div>` : ''}<div class="row sp" style="margin-top:6px"><span class="mut">${x.plant ? '심은 곳: ' + refName(p, x.plant) : '심은 화 미지정'}${due ? ' · <b style="color:var(--warn)">이 화에서 거둘 예정</b>' : ''}</span><button class="sm" style="flex:none" data-act="refPay" data-i="${i}">${here ? '되돌리기' : '이 화에서 거둠'}</button></div></div>`;
+}
+/* 이 화보다 앞에서 심었거나 심은 화를 안 적은, 아직 안 거둔 복선. 거둘 예정 → 최근에 심은 순 */
+function refForeList(p) {
+  const ks = refKeys(p), me = ks.indexOf(V.key), due = foreDue(p, V.key), pos = x => { const k = refKey(p, x.plant); return k ? ks.indexOf(k) : -1; }, top = x => due.includes(x) || refKey(p, x.pay) === V.key;
+  return (p.fore || []).filter(x => (!x.pay && !x.np && pos(x) <= me) || refKey(p, x.pay) === V.key).sort((a, b) => top(b) - top(a) || pos(b) - pos(a));
+}
+function refNow(p) {
+  const ks = refKeys(p), i = ks.indexOf(V.key), pk = i > 0 ? ks.slice(0, i).reverse().find(k => (keyText(p, k) || '').trim()) : null;
+  let W = refIn(p, V.key), lab = '이 화에 나오는 인물'; if (!W.length && pk) { W = refIn(p, pk); lab = '앞 화에 나온 인물'; }
+  const F = refForeList(p), sb = sbRows(p).filter(r => r.keys.includes(V.key)), mp = memoPath(V.key), prev = pk ? String(keyText(p, pk)).trim() : '';
+  return `<h4>${lab}</h4>${W.length ? W.map(x => refPer(p, x)).join('') : '<div class="mut">본문에 등장인물 이름이 나오면 여기에 모입니다.</div>'}
+    <h4>아직 안 거둔 복선${F.length > 3 ? ` · ${F.length}개 중 3개` : ''}</h4>${F.length ? F.slice(0, 3).map(x => refForeCard(p, x)).join('') : '<div class="mut">없습니다.</div>'}
+    ${prev ? `<h4>앞 화 끝부분 · ${keyName(p, pk)}</h4><div class="fo tx">${prev.length > 220 ? '…' : ''}${esc(prev.slice(-220).trim())}</div>` : ''}
+    <h4>이 화 메모</h4>${ta(mp, memoOf(p, V.key), '다음에 넣을 것, 고칠 것')}
+    ${sb.length ? `<h4>설정집에서 이 화</h4>${sb.map(x => `<div class="fo">${x.r.map((c, n) => c ? `<div class="tx">${n ? `<span class="mut">${esc(x.hd[n])}</span> ` : ''}${esc(c)}</div>` : '').join('')}</div>`).join('')}` : ''}`;
+}
+function refWho(p) {
+  const A = people(p).filter(x => (x.q.name || '').trim()), H = refIn(p, V.key), O = A.filter(x => !H.includes(x));
+  if (!A.length) return '<div class="mut">시놉시스 → 등장인물에 적은 사람이 여기에 나옵니다.</div>';
+  return (H.length ? `<h4>이 화에 나옴</h4>${H.map(x => refPer(p, x)).join('')}` : '') + (O.length ? `<h4>${H.length ? '그 밖의 인물' : '모든 인물'}</h4>${O.map(x => refPer(p, x)).join('')}` : '');
+}
+function refFore(p) {
+  const F = refForeList(p), rest = (p.fore || []).filter(x => !x.pay && !F.includes(x));
+  return `<div class="row" style="margin:4px 0 10px"><input type="text" id="rfn" placeholder="이 화에 심은 복선 적기"><button style="flex:none" data-act="refAdd">추가</button></div>${F.map(x => refForeCard(p, x)).join('') || '<div class="mut">앞에서 심고 아직 안 거둔 복선이 없습니다.</div>'}${rest.length ? refDet('frest', `뒤에서 심거나 거둘 계획이 없는 복선 ${rest.length}개`, rest.map(x => refForeCard(p, x)).join('')) : ''}`;
+}
+function refPlot(p) {
+  const s = p.syn, T = [['기', s.plot.gi], ['승', s.plot.seung], ['전', s.plot.jeon], ['결', s.plot.gyeol]], d = (id, l, v, o) => String(v || '').trim() ? refDet(id, l, `<div class="tx">${esc(v)}</div>`, o) : '';
+  return (d('pl-l', '로그라인', s.logline, true) + T.map(([l, v], i) => d('pl-' + i, l, v)).join('') + s.treat.map((t, i) => d('pl-t' + i, 'S#' + (i + 1), t)).join('') + d('pl-e', '시대', s.era) + d('pl-p', '장소', s.place) + d('pl-f', '판타지 설정', s.fantasy)) || '<div class="mut">시놉시스에 적은 줄거리와 장면이 여기에 나옵니다.</div>';
+}
+/* 찾기: 인물 카드 먼저, 그다음 복선·설정·본문. 누르면 그 자리에서 펼침 */
+function refFind(p, q) {
+  const lo = q.toLowerCase(), W = people(p).filter(x => { const n = (x.q.name || '').trim().toLowerCase(); return n && (n.includes(lo) || (n.length > 1 && lo.includes(n))); });
+  const R = findAll(p, q).filter(r => !(r.key === 'chars' && W.length)), rk = r => r.key === 'fore' ? 0 : r.g === '메모·복선' ? 1 : r.g === '설정집' ? 2 : r.g === '시놉시스' ? 3 : 4; R.sort((a, b) => rk(a) - rk(b));
+  const one = t => t.replace(/\s+/g, ' '), hit = (r, [i, l]) => { const long = r.g === '본문', a = Math.max(0, i - (long ? 160 : 400)), z = i + l + (long ? 240 : 400); return refDet('h-' + r.path + '-' + i, `<span class="mut" style="font-weight:400">${esc(r.label)}</span><div style="font-weight:400;font-size:14px">${i > 18 ? '…' : ''}${esc(one(r.text.slice(Math.max(0, i - 18), i)))}<mark>${esc(r.text.substr(i, l))}</mark>${esc(one(r.text.slice(i + l, i + l + 28)))}</div>`, `<div class="tx">${a ? '…' : ''}${esc(r.text.slice(a, i))}<mark>${esc(r.text.substr(i, l))}</mark>${esc(r.text.slice(i + l, z))}${z < r.text.length ? '…' : ''}</div>`); };
+  const H = R.flatMap(r => r.m.slice(0, r.g === '본문' ? 2 : 1).map(m => hit(r, m)));
+  return (W.map(x => refPer(p, x, W.length === 1)).join('') + H.slice(0, 40).join('') + (H.length > 40 ? '<div class="mut">더 있습니다. 단어를 길게 적어 보세요.</div>' : '')) || '<div class="mut">찾은 내용이 없습니다.</div>';
+}
+document.addEventListener('input', e => { if (e.target.id !== 'rfq') return; REFQ = e.target.value.trim(); clearTimeout(refFind.t); refFind.t = setTimeout(() => refPaint(true), 180); });
 
 /* ================= 글자수 표 ================= */
 function showCounts() {
