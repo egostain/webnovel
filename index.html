@@ -104,8 +104,28 @@ const KEY = 'webnovel_notes_v1';
 let DB = { projects: [], email: '', fs: 16, customKw: [], deleted: {}, trash: [], gcid: '', gEmail: '', gLinked: false, gLast: 0, gFileId: '' };
 const KW = [['장르·시대',['#현대물','#시대물','#서양풍','#동양풍','#로판','#판타지','#학원물','#사극','#무협','#SF','#헌터물','#아포칼립스']],['캐릭터·관계',['#미남수','#미남공','#미인수','#미인공','#능력수','#능력공','#절륜수','#절륜공','#아방수','#아방공','#첫사랑','#매력녀','#능력녀','#미녀','#미남','#다정남','#집착남','#냉미남','#까칠수','#순정공','#후회공','#짝사랑','#소꿉친구','#삼각관계','#재회물']],['소재·설정',['#회귀','#빙의','#환생','#복수','#성장물','#계약연애','#계약결혼','#궁정물','#재벌','#연예계','#오메가버스','#먼치킨']],['분위기',['#달달물','#힐링물','#개그','#시리어스','#피폐물','#사이다','#로맨스','#느와르']]];
 let dirty = false, lastSaved = null, storageOK = true;
+/* 불러온 데이터 검사: 화면 코드에 그대로 쓰이는 값(ID·숫자·위치)은 정해진 모양만 통과. 글 내용은 건드리지 않음 */
+const okId = v => typeof v === 'string' && /^[\w-]{1,64}$/.test(v), okNum = v => Number.isFinite(+v) ? +v : 0;
+function saneP(p) {
+  const id = (o, k) => { if (o && o[k] !== undefined && !okId(o[k])) o[k] = uid(); }, ref = v => typeof v === 'string' && /^(pro|epi|(ep|side):[\w-]{1,64})$/.test(v) ? v : '';
+  id(p, 'id'); p.updated = okNum(p.updated); p.created = okNum(p.created);
+  ((p.syn || {}).leadFields || []).forEach(f => id(f, 'id'));
+  const b = p.body || {}; [...(b.eps || []), ...(b.side || [])].forEach(e => id(e, 'id'));
+  (p.fore || []).forEach(x => { id(x, 'id'); x.plant = ref(x.plant); x.pay = ref(x.pay); });
+  (p.rel || []).forEach(r => ['id', 'a', 'b'].forEach(k => id(r, k)));
+  if (p.goal) p.goal = { ep: okNum(p.goal.ep), all: okNum(p.goal.all) };
+  if (p.setb) p.setb.at = okNum(p.setb.at);
+  return p;
+}
+function sane(j) {
+  (j.projects || []).forEach(saneP);
+  if (j.fs !== undefined) j.fs = Math.min(26, Math.max(12, okNum(j.fs) || 16));
+  if (j.gLast !== undefined) j.gLast = okNum(j.gLast);
+  if (j.trash !== undefined) j.trash = (Array.isArray(j.trash) ? j.trash : []).filter(x => x && typeof x === 'object').map(x => { if (!okId(x.id)) x.id = uid(); x.at = okNum(x.at); if (x.type === 'project' && x.data) saneP(x.data); return x; });
+  return j;
+}
 function load() {
-  try { const r = localStorage.getItem(KEY); if (r) DB = Object.assign(DB, JSON.parse(r)); } catch (e) { storageOK = false; }
+  try { const r = localStorage.getItem(KEY); if (r) DB = Object.assign(DB, sane(JSON.parse(r))); } catch (e) { storageOK = false; }
 }
 function save(manual) {
   try { localStorage.setItem(KEY, JSON.stringify(DB)); storageOK = true; dirty = false; lastSaved = new Date(); if (manual) toast('저장했습니다'); }
@@ -222,7 +242,7 @@ function render() {
   const a = $('#app'), p = curP();
   if (V.s === 'home') {
     a.innerHTML = hdr('웹소 집필 노트', false) + `<div class="wrap">` +
-      (DB.projects.length ? DB.projects.map(pr => { const t = totals(pr).all; return `<div class="card proj" data-act="open" data-id="${pr.id}"><div class="row sp"><b>${esc(pr.title)}</b><button class="sm ghost" data-act="renameP" data-id="${pr.id}">이름변경</button></div><div class="mut">총 ${t.w.toLocaleString()}자(공백포함) · ${t.n.toLocaleString()}자(공백제외)</div><div class="mut">수정 ${new Date(pr.updated).toLocaleDateString('ko-KR')}</div></div>`; }).join('') : '<div class="card mut">아직 프로젝트가 없습니다.</div>') +
+      (DB.projects.length ? DB.projects.map(pr => { const t = totals(pr).all; return `<div class="card proj" data-act="open" data-id="${esc(pr.id)}"><div class="row sp"><b>${esc(pr.title)}</b><button class="sm ghost" data-act="renameP" data-id="${esc(pr.id)}">이름변경</button></div><div class="mut">총 ${t.w.toLocaleString()}자(공백포함) · ${t.n.toLocaleString()}자(공백제외)</div><div class="mut">수정 ${new Date(pr.updated).toLocaleDateString('ko-KR')}</div></div>`; }).join('') : '<div class="card mut">아직 프로젝트가 없습니다.</div>') +
       `<button class="pri" style="width:100%;margin-top:6px" data-act="newP">+ 새 프로젝트</button></div>`;
   } else if (V.s === 'project') {
     const t = totals(p);
@@ -257,7 +277,7 @@ function render() {
 }
 const grow = t => { t.style.height = 'auto'; t.style.height = (t.scrollHeight + 2) + 'px'; };
 function updCount() { const p = curP(), e = $('#cc'); if (!e || !p) return; const c = cnt(keyText(p, V.key)); const g = epGoal(p, V.key); e.innerHTML = (g ? pbar(c.w, g) : '') + `공백포함 <b>${c.w.toLocaleString()}</b>자${g ? ' · ' + pct(c.w, g) + '%' : ''}<br>공백제외 <b>${c.n.toLocaleString()}</b>자`; }
-const ta = (path, v, ph = '', cls = '') => `<textarea class="${cls}" data-p="${path}" placeholder="${esc(ph)}" rows="2">${esc(v)}</textarea>`;
+const ta = (path, v, ph = '', cls = '') => `<textarea class="${cls}" data-p="${esc(path)}" placeholder="${esc(ph)}" rows="2">${esc(v)}</textarea>`;
 const fl = (label, path, v, ph) => `<label class="f">${esc(label)}</label>${ta(path, v, ph)}`;
 
 function editor(p, key) {
@@ -290,7 +310,7 @@ function charsEditor(p) {
   if (t === 'lead') {
     return tabs + kwBox(s) + s.lead.map((L, i) => `<details ${i < 2 || V.openLead === i ? 'open' : ''}><summary>주연 ${i + 1}${L.name ? ' · ' + esc(L.name) : ''}</summary><div class="in">${s.leadFields.map(f => `<label class="f">${esc(f.label)}</label>${ta(`syn.lead.${i}.${f.id}`, L[f.id] || '')}`).join('')}${sbPerson(p, L.name)}${i >= 2 ? `<button class="sm danger" style="margin-top:10px" data-act="delLead" data-i="${i}">주연 ${i + 1} 삭제</button>` : ''}</div></details>`).join('') +
       `<div class="row" style="margin-top:8px"><button style="flex:1" data-act="addLead">+ 주연 추가</button><button style="flex:1" data-act="addField">+ 입력 항목 추가</button></div>` +
-      `<div class="mut" style="margin-top:8px">항목 이름을 눌러 지우려면: ${s.leadFields.map(f => `<button class="sm" data-act="delField" data-id="${f.id}">${esc(f.label)} ×</button>`).join(' ')}</div>`;
+      `<div class="mut" style="margin-top:8px">항목 이름을 눌러 지우려면: ${s.leadFields.map(f => `<button class="sm" data-act="delField" data-id="${esc(f.id)}">${esc(f.label)} ×</button>`).join(' ')}</div>`;
   }
   const pp = (path, q) => `<div class="person"><div class="row"><input type="text" data-p="${path}.name" placeholder="이름" value="${esc(q.name)}"><input type="text" data-p="${path}.rel" placeholder="관계" value="${esc(q.rel)}" style="width:42%"></div><div style="height:6px"></div>${ta(path + '.memo', q.memo || '', '메모(나이·성격·역할)')}${sbPerson(p, q.name)}</div>`;
   if (t === 'sup') {
@@ -424,7 +444,7 @@ document.addEventListener('toggle', e => { const t = e.target; if (t.id === 'mem
 function foreView(p) {
   const all = p.fore || [], n = foreOpen(p);
   const opts = (ref, none) => { const cur = refKey(p, ref); return `<option value="">${none}</option>` + (cur === null ? '<option value="?" selected>삭제된 화</option>' : '') + bodyKeys(p).map(k => `<option value="${k}" ${k === cur ? 'selected' : ''}>${keyName(p, k)}</option>`).join(''); };
-  const go = (ref, l) => { const k = refKey(p, ref); return k ? `<button class="sm" data-act="foreGo" data-key="${k}">${l}</button>` : ''; };
+  const go = (ref, l) => { const k = refKey(p, ref); return k ? `<button class="sm" data-act="foreGo" data-key="${esc(k)}">${l}</button>` : ''; };
   const cards = all.map((x, i) => (FF === 'open' && x.pay) || (FF === 'done' && !x.pay) || (FF === 'np' && (x.pay || !x.np)) ? '' : `<div class="card"><div class="row sp" style="margin-bottom:8px"><span class="tag ${x.pay ? 'ok' : 'no'}" style="margin:0">${x.pay ? '회수함' : '미회수'}</span>${x.np !== undefined && !x.pay ? `<button class="sm" data-act="foreNp" data-i="${i}">${x.np ? '거둘 계획 없음' : '거둘 계획 있음'}</button>` : ''}<button class="sm ghost danger" data-act="foreDel" data-i="${i}">삭제</button></div>${ta(`fore.${i}.t`, x.t, '복선 내용 (예: 책상 서랍의 낡은 반지)')}${x.plan !== undefined ? fl('거둘 계획', `fore.${i}.plan`, x.plan) : ''}
     <div class="row" style="align-items:flex-start"><div style="flex:1;min-width:0"><label class="f">심은 화</label><select data-fi="${i}" data-fk="plant">${opts(x.plant, '선택')}</select></div><div style="flex:1;min-width:0"><label class="f">회수한 화</label><select data-fi="${i}" data-fk="pay">${opts(x.pay, '아직 미회수')}</select></div></div>
     <div class="row" style="margin-top:8px">${go(x.plant, '심은 화 보기')}${go(x.pay, '회수한 화 보기')}</div></div>`).join('');
@@ -444,7 +464,7 @@ function castView(p) {
   const ks = bodyKeys(p).map(k => [k, keyText(p, k)]).filter(x => x[1]);
   return cs.map((q, i) => {
     const re = wordRe(q.words), h = ks.map(([k, t]) => [k, (t.match(re) || []).length]).filter(x => x[1]), tot = h.reduce((a, x) => a + x[1], 0);
-    return `<details ${i < 2 ? 'open' : ''}><summary>${esc(q.name)}<span class="tag">${esc(q.role)}</span><div class="mut" style="font-weight:400;margin-top:3px">${tot ? `${h.length}개 화 · 총 ${tot.toLocaleString()}번 · ${keyName(p, h[0][0])} ~ ${keyName(p, h[h.length - 1][0])}` : '본문에 아직 나오지 않음'}</div></summary><div class="in">${h.map(([k, n]) => `<button class="ep" data-act="castGo" data-i="${i}" data-key="${k}">${keyName(p, k)} <b>${n}</b></button>`).join('')}<div class="row sp" style="margin-top:8px"><span class="mut">찾는 이름: ${esc(q.words.join(', '))}</span><button class="sm" style="flex:none" data-act="castAlias" data-i="${i}">바꾸기</button></div>${sbPerson(p, q.name)}</div></details>`;
+    return `<details ${i < 2 ? 'open' : ''}><summary>${esc(q.name)}<span class="tag">${esc(q.role)}</span><div class="mut" style="font-weight:400;margin-top:3px">${tot ? `${h.length}개 화 · 총 ${tot.toLocaleString()}번 · ${keyName(p, h[0][0])} ~ ${keyName(p, h[h.length - 1][0])}` : '본문에 아직 나오지 않음'}</div></summary><div class="in">${h.map(([k, n]) => `<button class="ep" data-act="castGo" data-i="${i}" data-key="${esc(k)}">${keyName(p, k)} <b>${n}</b></button>`).join('')}<div class="row sp" style="margin-top:8px"><span class="mut">찾는 이름: ${esc(q.words.join(', '))}</span><button class="sm" style="flex:none" data-act="castAlias" data-i="${i}">바꾸기</button></div>${sbPerson(p, q.name)}</div></details>`;
   }).join('') + '<p class="mut">화를 누르면 처음 나오는 위치로 이동합니다. "그", "그녀" 같은 대명사는 세지 않고, 이름과 같은 글자가 든 다른 단어는 함께 세어질 수 있습니다.</p>';
 }
 /* 인물 관계도: 등장인물 목록에서 매번 새로 그림. 추가 관계 선만 p.rel 에 저장 */
@@ -513,7 +533,7 @@ function relView(p) {
   const rl = relsOf(p), n = people(p).filter(x => x.ct !== 'lead').length;
   return `<div class="row" style="margin-bottom:8px"><button class="pri" style="flex:1" data-act="perNew">+ 인물</button><button style="flex:1" data-act="relAdd">+ 관계 선</button><button data-act="relZ" data-z="-0.5" aria-label="축소">−</button><button data-act="relZ" data-z="0.5" aria-label="확대">+</button></div>
     <div class="rbox">${relSvg(p, PAL()).svg}</div>${n ? '' : '<div class="card mut">"+ 인물"로 조연을 추가하면 주인공 옆으로 가지가 뻗어 나갑니다. 등장인물 목록에 적어도 똑같이 나타납니다.</div>'}
-    ${rl.length ? `<div class="list">${rl.map(x => `<div class="item" data-act="relEdit" data-id="${x.r.id}"><span>${esc(pnm(x.a))} ↔ ${esc(pnm(x.b))}</span><span class="mut">${esc(x.r.t)} ›</span></div>`).join('')}</div>` : ''}
+    ${rl.length ? `<div class="list">${rl.map(x => `<div class="item" data-act="relEdit" data-id="${esc(x.r.id)}"><span>${esc(pnm(x.a))} ↔ ${esc(pnm(x.b))}</span><span class="mut">${esc(x.r.t)} ›</span></div>`).join('')}</div>` : ''}
     <button style="width:100%" data-act="relImg">관계도 이미지로 저장</button><p class="mut">인물을 누르면 메모와 등장 화가, 관계 글자를 누르면 수정 창이 열립니다.</p>`;
 }
 function relDlg(id, a, b) {
@@ -531,7 +551,7 @@ function perInfo(at) {
   const h = c ? bodyKeys(p).map(k => [k, (keyText(p, k).match(wordRe(c.words)) || []).length]).filter(y => y[1]) : [], rl = relsOf(p).filter(y => y.a.at === at || y.b.at === at);
   const info = x.ct === 'lead' ? p.syn.leadFields.filter(f => f.id !== 'name' && (q[f.id] || '').trim()).map(f => `<label class="f">${esc(f.label)}</label><div style="white-space:pre-wrap">${esc(q[f.id])}</div>`).join('') : (q.memo || '').trim() ? `<div style="white-space:pre-wrap">${esc(q.memo)}</div>` : '';
   modal(`<h3>${esc(pnm(x))}<span class="tag">${esc(x.role)}</span></h3>${q.rel ? `<p><b>${esc(q.rel)}</b></p>` : ''}${info || '<p class="mut">적어 둔 메모가 없습니다.</p>'}${sbPerson(p, nm)}${rl.length ? `<label class="f">관계 선</label>${rl.map(y => `<div>${esc(pnm(y.a.at === at ? y.b : y.a))} — ${esc(y.r.t)}</div>`).join('')}` : ''}
-    <label class="f">등장한 화</label>${h.length ? h.map(([k, n]) => `<button class="ep" data-act="perGo" data-n="${esc(nm)}" data-key="${k}">${keyName(p, k)} <b>${n}</b></button>`).join('') : '<div class="mut">본문에 아직 나오지 않음</div>'}
+    <label class="f">등장한 화</label>${h.length ? h.map(([k, n]) => `<button class="ep" data-act="perGo" data-n="${esc(nm)}" data-key="${esc(k)}">${keyName(p, k)} <b>${n}</b></button>`).join('') : '<div class="mut">본문에 아직 나오지 않음</div>'}
     <div class="row" style="margin-top:14px"><button style="flex:1" data-act="relAdd" data-a="${at}">+ 관계 선</button><button style="flex:1" data-act="perEdit" data-ct="${x.ct}">편집하기</button><button style="flex:1" data-act="close">닫기</button></div>`);
 }
 function relImage() {
@@ -635,7 +655,7 @@ function setView(p) {
   if (!B) return `<div class="card"><b>아직 넣은 설정집이 없습니다</b><p class="mut">Claude에서 만든 설정집을 워드(.docx)나 마크다운(.md) 파일로 내려받아 넣으면, 인물·복선·오타 목록이 앱의 해당 화면에 연결됩니다.</p><button class="pri" style="width:100%" data-act="setNew">설정집 넣기</button></div>`;
   const rows = {}, left = {}; sbRows(p).forEach(x => { if (!SF || x.keys.includes(SF)) rows[x.i + '.' + x.j] = x; });
   const secs = [{ h: '', o: [], n: 0 }]; let sub = null, pend = [];
-  const chips = x => x.keys.map(k => `<button class="ep" data-act="setGo" data-i="${x.i}.${x.j}" data-key="${k}">${keyName(p, k)}</button>`).join('');
+  const chips = x => x.keys.map(k => `<button class="ep" data-act="setGo" data-i="${x.i}.${x.j}" data-key="${esc(k)}">${keyName(p, k)}</button>`).join('');
   B.b.forEach((b, i) => {
     let S = secs[secs.length - 1];
     if (b.k === 'h2') { secs.push({ h: b.x, o: [], n: 0 }); sub = null; pend = []; return; }
@@ -845,10 +865,10 @@ function settings() {
     <div class="row" style="margin-top:8px"><button style="flex:1" data-act="backup">백업 파일 보내기</button><button style="flex:1" data-act="restore">백업 불러오기</button></div>
     <div class="row" style="margin-top:8px"><button style="flex:1" data-act="addproj">프로젝트 파일 추가</button><button style="flex:1" data-act="trashOpen">휴지통 (${(DB.trash || []).length})</button></div>
     <input type="file" id="rf" accept=".json,application/json" hidden><input type="file" id="pf" accept=".json,application/json" hidden>
-    ${p ? `<button class="danger" style="width:100%;margin-top:14px" data-act="delProject" data-id="${p.id}">현재 프로젝트 삭제</button>` : ''}
+    ${p ? `<button class="danger" style="width:100%;margin-top:14px" data-act="delProject" data-id="${esc(p.id)}">현재 프로젝트 삭제</button>` : ''}
     <button style="width:100%;margin-top:8px" data-act="close">닫기</button>`);
-  $('#rf').onchange = async e => { const f = e.target.files[0]; if (!f) return; try { const j = JSON.parse(await f.text()); if (!Array.isArray(j.projects)) throw 0; if (await confirmBox('현재 데이터를 백업 파일로 바꿉니다. 계속할까요?\n(현재 프로젝트는 자동으로 버전 저장됩니다)', '불러오기')) { for (const x of DB.projects) await snapSave(x, '자동 · 백업 불러오기 전', 'auto'); const keep = { gcid: DB.gcid, gEmail: DB.gEmail, gLinked: DB.gLinked, gFileId: DB.gFileId, gLast: DB.gLast }; DB = Object.assign({ email: '', fs: 16, customKw: [], deleted: {} }, j, keep); V = { s: 'home' }; touch(); save(); render(); toast('불러왔습니다'); } } catch (x) { toast('올바른 백업 파일이 아닙니다'); } };
-  $('#pf').onchange = async e => { const f = e.target.files[0]; if (!f) return; try { const j = JSON.parse(await f.text()); if (!Array.isArray(j.projects)) throw 0; let n = 0; j.projects.forEach(p => { if (p && p.id && p.syn && p.body && !DB.projects.some(x => x.id === p.id)) { DB.projects.unshift(p); n++; } }); (j.customKw || []).forEach(k => { DB.customKw = DB.customKw || []; if (!DB.customKw.includes(k)) DB.customKw.push(k); }); touch(); save(); render(); closeModal(); toast(n ? n + '개 프로젝트를 추가했습니다 (기존 글은 그대로)' : '이미 들어 있는 프로젝트입니다'); } catch (x) { toast('올바른 프로젝트 파일이 아닙니다'); } };
+  $('#rf').onchange = async e => { const f = e.target.files[0]; if (!f) return; try { const j = JSON.parse(await f.text()); if (!Array.isArray(j.projects)) throw 0; sane(j); if (await confirmBox('현재 데이터를 백업 파일로 바꿉니다. 계속할까요?\n(현재 프로젝트는 자동으로 버전 저장됩니다)', '불러오기')) { for (const x of DB.projects) await snapSave(x, '자동 · 백업 불러오기 전', 'auto'); const keep = { gcid: DB.gcid, gEmail: DB.gEmail, gLinked: DB.gLinked, gFileId: DB.gFileId, gLast: DB.gLast }; DB = Object.assign({ email: '', fs: 16, customKw: [], deleted: {} }, j, keep); V = { s: 'home' }; touch(); save(); render(); toast('불러왔습니다'); } } catch (x) { toast('올바른 백업 파일이 아닙니다'); } };
+  $('#pf').onchange = async e => { const f = e.target.files[0]; if (!f) return; try { const j = JSON.parse(await f.text()); if (!Array.isArray(j.projects)) throw 0; sane(j); let n = 0; j.projects.forEach(p => { if (p && p.id && p.syn && p.body && !DB.projects.some(x => x.id === p.id)) { DB.projects.unshift(p); n++; } }); (j.customKw || []).forEach(k => { DB.customKw = DB.customKw || []; if (!DB.customKw.includes(k)) DB.customKw.push(k); }); touch(); save(); render(); closeModal(); toast(n ? n + '개 프로젝트를 추가했습니다 (기존 글은 그대로)' : '이미 들어 있는 프로젝트입니다'); } catch (x) { toast('올바른 프로젝트 파일이 아닙니다'); } };
 }
 /* ---------- 구글 드라이브 동기화 ---------- */
 const G = { tok: null, exp: 0 };
@@ -900,7 +920,7 @@ async function syncNow(interactive) {
     if (!DB.gEmail) { try { DB.gEmail = (await (await gapi('https://www.googleapis.com/oauth2/v3/userinfo')).json()).email || ''; } catch (e) { } }
     let id = DB.gFileId, remote = null;
     if (!id) { const q = encodeURIComponent("name='" + SYNC_NAME + "' and trashed=false"); const f = (await (await gapi('https://www.googleapis.com/drive/v3/files?q=' + q + '&fields=files(id)')).json()).files; if (f && f[0]) id = f[0].id; }
-    if (id) { try { remote = await (await gapi('https://www.googleapis.com/drive/v3/files/' + id + '?alt=media')).json(); } catch (e) { if (String(e.message).includes('404')) { id = ''; } else throw e; } }
+    if (id) { try { remote = await (await gapi('https://www.googleapis.com/drive/v3/files/' + id + '?alt=media')).json(); if (remote) sane(remote); } catch (e) { if (String(e.message).includes('404')) { id = ''; } else throw e; } }
     const m = mergeData(DB, remote || {});
     for (const x of DB.projects) { const q = m.projects.find(y => y.id === x.id); if (!q || JSON.stringify(q) !== JSON.stringify(x)) await snapSave(x, '자동 · 동기화 전', 'auto'); }
     DB.projects = m.projects; DB.deleted = m.deleted; DB.customKw = m.customKw;
@@ -1041,12 +1061,12 @@ const fdt = t => new Date(t).toLocaleString('ko-KR', { month: 'numeric', day: 'n
 const TYPE_KO = { project: '프로젝트', ep: '화', side: '외전', scene: '트리트먼트 장면', fore: '복선' };
 function trashOpen() {
   const list = DB.trash || [];
-  const rows = list.length ? list.map(x => `<div class="sp-item"><b>${esc(x.label)}</b> <span class="mut">${TYPE_KO[x.type] || ''}${x.ptitle ? ' · ' + esc(x.ptitle) : ''} · ${fdt(x.at)}</span><div class="row" style="margin-top:6px"><button class="sm pri" data-act="tRestore" data-id="${x.id}">복원</button><button class="sm danger" data-act="tPurge" data-id="${x.id}">영구 삭제</button></div></div>`).join('') : '<p class="mut">비어 있습니다.</p>';
+  const rows = list.length ? list.map(x => `<div class="sp-item"><b>${esc(x.label)}</b> <span class="mut">${TYPE_KO[x.type] || ''}${x.ptitle ? ' · ' + esc(x.ptitle) : ''} · ${fdt(x.at)}</span><div class="row" style="margin-top:6px"><button class="sm pri" data-act="tRestore" data-id="${esc(x.id)}">복원</button><button class="sm danger" data-act="tPurge" data-id="${esc(x.id)}">영구 삭제</button></div></div>`).join('') : '<p class="mut">비어 있습니다.</p>';
   modal(`<h3>휴지통</h3><p class="mut">삭제한 프로젝트·화·외전·장면이 30일간 보관됩니다.</p>${rows}<div id="svbox"></div><button style="width:100%;margin-top:10px" data-act="svLoad">삭제·교체된 프로젝트의 저장 버전 보기</button><button style="width:100%;margin-top:8px" data-act="close">닫기</button>`);
 }
 async function svLoad() {
   const have = new Set(DB.projects.map(p => p.id)), all = (await snapAll()).filter(x => !have.has(x.pid)).sort((a, b) => b.at - a.at);
-  $('#svbox').innerHTML = '<h4>없어진 프로젝트의 저장 버전</h4>' + (all.length ? all.map(x => `<div class="sp-item"><b>${esc(x.title)}</b> · ${esc(x.name)} <span class="mut">${fdt(x.at)} · ${x.chars.toLocaleString()}자</span><div style="margin-top:6px"><button class="sm pri" data-act="svRestore" data-id="${x.id}">새 프로젝트로 복원</button></div></div>`).join('') : '<p class="mut">없습니다.</p>');
+  $('#svbox').innerHTML = '<h4>없어진 프로젝트의 저장 버전</h4>' + (all.length ? all.map(x => `<div class="sp-item"><b>${esc(x.title)}</b> · ${esc(x.name)} <span class="mut">${fdt(x.at)} · ${x.chars.toLocaleString()}자</span><div style="margin-top:6px"><button class="sm pri" data-act="svRestore" data-id="${esc(x.id)}">새 프로젝트로 복원</button></div></div>`).join('') : '<p class="mut">없습니다.</p>');
 }
 async function svRestore(id) {
   const rec = (await snapAll()).find(x => x.id === id); if (!rec) return; const pr = await unpack(rec);
@@ -1068,7 +1088,7 @@ function tRestore(id) {
 async function verList() {
   const p = curP(); if (!p) return; const l = await snapList(p.id);
   modal(`<h3>버전 · 되돌리기</h3><p class="mut">「${esc(p.title)}」 · 수동 저장(ver…)은 계속 보관, 자동 저장은 최근 30개만 보관합니다. 되돌리기 전에는 현재 상태가 자동 저장됩니다.</p>` +
-    (l.length ? l.map(x => `<div class="sp-item"><b>${esc(x.name)}</b> <span class="mut">${x.kind === 'manual' ? '수동' : '자동'} · ${fdt(x.at)} · ${x.chars.toLocaleString()}자</span><div class="row" style="margin-top:6px;flex-wrap:wrap"><button class="sm" data-act="verCompare" data-id="${x.id}">비교 · 일부 되돌리기</button><button class="sm pri" data-act="verRestore" data-id="${x.id}">전체 되돌리기</button><button class="sm ghost danger" data-act="verDel" data-id="${x.id}">삭제</button></div></div>`).join('') : '<p class="mut">저장된 버전이 없습니다. "버전 저장"을 눌러 보세요.</p>') +
+    (l.length ? l.map(x => `<div class="sp-item"><b>${esc(x.name)}</b> <span class="mut">${x.kind === 'manual' ? '수동' : '자동'} · ${fdt(x.at)} · ${x.chars.toLocaleString()}자</span><div class="row" style="margin-top:6px;flex-wrap:wrap"><button class="sm" data-act="verCompare" data-id="${esc(x.id)}">비교 · 일부 되돌리기</button><button class="sm pri" data-act="verRestore" data-id="${esc(x.id)}">전체 되돌리기</button><button class="sm ghost danger" data-act="verDel" data-id="${esc(x.id)}">삭제</button></div></div>`).join('') : '<p class="mut">저장된 버전이 없습니다. "버전 저장"을 눌러 보세요.</p>') +
     `<button style="width:100%;margin-top:10px" data-act="close">닫기</button>`);
 }
 async function verRestore(id) {
