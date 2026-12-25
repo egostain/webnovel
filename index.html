@@ -263,11 +263,11 @@ function render() {
   } else if (V.s === 'project') {
     const t = totals(p);
     const sy = [['logline','로그라인'],['chars','등장인물'],['setting','배경'],['plot','줄거리(기승전결)'],['treat','트리트먼트']];
-    const li = (key, label) => `<div class="item" data-act="edit" data-key="${key}"><span>${esc(label)}${memoOf(p, key).trim() ? '<span class="tag">메모</span>' : ''}</span><span class="mut">${cnt(keyText(p, key)).w.toLocaleString()}자${epGoal(p, key) ? ' · ' + pct(cnt(keyText(p, key)).w, epGoal(p, key)) + '%' : ''} ›</span></div>`;
+    const li = (key, label) => `<div class="item" data-act="edit" data-key="${key}"><span>${esc(label)}${trtRaw(p, key) ? '<span class="tag">트리트먼트</span>' : ''}${memoOf(p, key).trim() ? '<span class="tag">메모</span>' : ''}</span><span class="mut">${cnt(keyText(p, key)).w.toLocaleString()}자${epGoal(p, key) ? ' · ' + pct(cnt(keyText(p, key)).w, epGoal(p, key)) + '%' : ''} ›</span></div>`;
     let list;
     if (V.tab === 'syn') list = `<div class="list">${sy.map(([k, l]) => li(k, l)).join('')}</div>`;
     else list = `<div class="list">${li('pro','프롤로그')}${p.body.eps.map((_, i) => li('ep:' + i, (i + 1) + '화')).join('')}${li('epi','에필로그')}${p.body.side.map((_, i) => li('side:' + i, '외전' + (i + 1) + '화')).join('')}</div>
-      <div class="row"><button style="flex:1" data-act="addEp">+ 화 추가</button><button style="flex:1" data-act="addSide">+ 외전 추가</button></div>`;
+      <div class="row"><button style="flex:1" data-act="addEp">+ 화 추가</button><button style="flex:1" data-act="addSide">+ 외전 추가</button></div><button style="width:100%;margin-top:8px" data-act="trt">트리트먼트를 본문에 넣기</button>`;
     a.innerHTML = hdr(p.title, true) + `<div class="wrap"><div class="tools"><button data-act="goSearch">검색</button><button data-act="goFore">복선${foreOpen(p) ? ' ' + foreOpen(p) : ''}</button><button data-act="goCast">인물 등장</button><button data-act="goRel">관계도</button><button data-act="goSet">설정집</button><button data-act="goalSet">목표</button></div>${goalCard(p)}<div class="tabs"><button class="${V.tab==='syn'?'on':''}" data-act="tab" data-t="syn">시놉시스</button><button class="${V.tab==='body'?'on':''}" data-act="tab" data-t="body">본문</button></div>${list}
       <div class="card mut" style="margin-top:10px">시놉시스 ${t.syn.w.toLocaleString()}자 · 본문 ${t.body.w.toLocaleString()}자 · 전체 ${t.all.w.toLocaleString()}자 <span>(공백포함)</span></div>
       <div class="row" style="margin-top:8px"><button style="flex:1" data-act="counts">글자수 보기</button><button class="pri" style="flex:1" data-act="export">내보내기</button></div>
@@ -301,7 +301,7 @@ function editor(p, key) {
   if (k === 'logline') return fl('한 문장으로 요약', 'syn.logline', s.logline, '누가, 무엇을 위해, 어떤 장애를 넘어…');
   if (k === 'setting') return fl('시대', 'syn.era', s.era) + fl('장소', 'syn.place', s.place) + fl('판타지 설정', 'syn.fantasy', s.fantasy, '세계관, 능력 체계, 규칙 등');
   if (k === 'plot') return fl('기(起)', 'syn.plot.gi', s.plot.gi) + fl('승(承)', 'syn.plot.seung', s.plot.seung) + fl('전(轉)', 'syn.plot.jeon', s.plot.jeon) + fl('결(結)', 'syn.plot.gyeol', s.plot.gyeol);
-  if (k === 'treat') return s.treat.map((t, n) => `<div class="row sp"><label class="f">S#${n + 1}</label>${s.treat.length > 1 ? `<button class="sm ghost danger" data-act="delScene" data-i="${n}">삭제</button>` : ''}</div>${ta('syn.treat.' + n, t, '장면 내용')}`).join('') + `<button style="width:100%;margin-top:12px" data-act="addScene">+ S#${s.treat.length + 1} 추가</button>`;
+  if (k === 'treat') return `<button style="width:100%" data-act="trt">트리트먼트를 본문에 넣기</button>` + s.treat.map((t, n) => `<div class="row sp"><label class="f">S#${n + 1}</label>${s.treat.length > 1 ? `<button class="sm ghost danger" data-act="delScene" data-i="${n}">삭제</button>` : ''}</div>${ta('syn.treat.' + n, t, '장면 내용')}`).join('') + `<button style="width:100%;margin-top:12px" data-act="addScene">+ S#${s.treat.length + 1} 추가</button>`;
   if (k === 'chars') return charsEditor(p);
   const pg = (path, v, title) => `${title}${ta(path, v, '여기에 본문을 쓰세요', 'page')}`;
   const sz = `<style>.page{font-size:${DB.fs}px}</style>`;
@@ -375,6 +375,9 @@ document.addEventListener('click', async e => {
     case 'perGo': { const i = castOf(p).findIndex(q => q.name === d.n), k = d.key, m = [...keyText(p, k).matchAll(wordRe(castOf(p)[i].words))][0], [t, x] = k.split(':'); closeModal(); if (m) setTimeout(() => jumpTo(k, x === undefined ? 'body.' + t : `body.${t === 'ep' ? 'eps' : 'side'}.${x}.x`, m.index, m[0].length), 250); break; }
     case 'goSet': SF = d.key || ''; V.s = 'set'; V.key = null; closeModal(); render(); window.scrollTo(0, 0); break;
     case 'setNew': setDlg(); break;
+    case 'trt': trtDlg(); break;
+    case 'trtFile': $('#tfi').click(); break;
+    case 'trtApply': await trtApply(); break;
     case 'setFile': $('#sfi').click(); break;
     case 'setText': { const x = $('#stx').value; if (!x.trim()) { toast('붙여넣은 내용이 없습니다'); break; } setPreview(parseMd(x)); break; }
     case 'setApply': await setApply(); break;
@@ -762,6 +765,53 @@ async function setApply() {
   p.fore.push(...P.fNew.map(x => { const ks = sbKeys(p, x.hd, x.r), done = /거둠|회수함|회수 완료/.test(x.st), pk = done && sbKeys(p, ['화'], [x.plan])[0]; return { id: uid(), t: x.t, sb: x.t, plan: x.plan, pl0: x.plan, np: np(x), plant: ref(ks[0]), pay: ref(pk) }; }));
   P.fUpd.forEach(x => { const y = p.fore.find(z => z.sb === x.t || z.t === x.t); if (y.plan === undefined || y.plan === y.pl0) y.plan = x.plan; y.pl0 = x.plan; y.sb = x.t; if (x.st) y.np = np(x); });
   p.setb = { title: P.S.title, at: Date.now(), b: P.S.b }; SF = ''; V.s = 'set'; V.key = null; touch(); save(); render(); window.scrollTo(0, 0); toast('설정집을 넣었습니다');
+}
+/* ================= 트리트먼트 → 본문: "3화 제목" 줄로 화를 나눠, 비어 있는 화에만 넣음 ================= */
+let TRT = null;
+const trtHash = s => { let h = 5381; s = String(s || ''); for (let i = 0; i < s.length; i++) h = (h * 33 ^ s.charCodeAt(i)) >>> 0; return h; };
+const trtHead = l => { const m = String(l).trim().match(/^\[?(?:(프롤로그|에필로그)|외전\s*(\d{1,3})\s*화?|(\d{1,4})\s*화)\]?(?:\s*[.:·–-]\s*|\s+|$)(.{0,50})$/); return m && { k: m[1] ? (m[1] === '프롤로그' ? 'pro' : 'epi') : m[2] ? 'side:' + (m[2] - 1) : 'ep:' + (m[3] - 1), t: m[4].trim() }; };
+/* 넣은 뒤 아직 손대지 않은 화인지 */
+function trtRaw(p, key) { const [k, i] = key.split(':'), h = k === 'pro' ? p.body.proT : k === 'epi' ? p.body.epiT : k === 'ep' ? p.body.eps[i].tr : k === 'side' ? p.body.side[i].tr : 0; return !!h && h === trtHash(keyText(p, key)); }
+const trtDone = o => o.map(x => ({ k: x.k, t: x.t, x: x.l.map(s => s.trim()).filter(Boolean).join('\n\n') })).filter((x, i, a) => x.x && !/:-1$/.test(x.k) && a.findIndex(y => y.k === x.k) === i);
+function trtFromTreat(p) {
+  const o = [];
+  p.syn.treat.forEach(t => { let c = null; lines(t).forEach(l => { const h = trtHead(l); if (h) o.push(c = { k: h.k, t: h.t, l: [] }); else if (c) c.l.push(l); }); });
+  return trtDone(o);
+}
+function trtFromDoc(b) {
+  const o = [], hd = b.some(x => (x.k === 'h2' || x.k === 'h3') && trtHead(x.x)); let c = null, lv = '';
+  b.forEach(x => {
+    if (x.k === 'tb') { if (c) x.rows.forEach(r => c.l.push(r.filter(Boolean).join(' · '))); return; }
+    const h = (x.k !== 'p' || !hd) && trtHead(x.x);
+    if (h) { o.push(c = { k: h.k, t: h.t, l: [] }); lv = x.k; } else if (x.k !== 'p' && x.k <= lv) c = null; else if (c) c.l.push(...lines(x.x));
+  });
+  return trtDone(o);
+}
+function trtDlg(src, name) {
+  const p = curP(), L = src || trtFromTreat(p), has = L.filter(x => { const [k, i] = x.k.split(':'); const e = k === 'ep' ? p.body.eps[i] : k === 'side' ? p.body.side[i] : null; return String(e ? e.x : i === undefined ? p.body[k] : '').trim(); }), put = L.filter(x => !has.includes(x));
+  const nm = x => { const [k, i] = x.k.split(':'); return k === 'pro' ? '프롤로그' : k === 'epi' ? '에필로그' : (k === 'side' ? '외전' : '') + (+i + 1) + '화'; };
+  const sum = a => { const n = a.filter(x => /^ep/.test(x.k)).length, s = a.filter(x => /^side/.test(x.k)).length; return [a.some(x => x.k === 'pro') && '프롤로그', n && `본편 ${n}화`, a.some(x => x.k === 'epi') && '에필로그', s && `외전 ${s}화`].filter(Boolean).join(', '); };
+  TRT = { put, pid: p.id };
+  modal(`<h3>트리트먼트를 본문에 넣기</h3><p class="mut">${name ? esc(name) : '시놉시스의 트리트먼트 칸'}에서 "3화 제목"처럼 적힌 줄을 기준으로 나눕니다. 비어 있는 화에만 넣고, 트리트먼트 원문은 그대로 둡니다.</p>
+    ${L.length ? `<p>${put.length ? `<b>넣을 곳:</b> ${sum(put)}<br><span class="mut">${esc(nm(put[0]))} ${esc(put[0].t)} — ${esc(put[0].x.replace(/\s+/g, ' ').slice(0, 50))}…</span>` : '모든 화에 이미 글이 있어 넣을 곳이 없습니다.'}${has.length ? `<br><b>그대로 둘 곳:</b> 이미 글이 있는 ${esc(has.slice(0, 6).map(nm).join(', '))}${has.length > 6 ? ` 등 ${has.length}개` : ''}` : ''}</p>` : `<p>${name ? '이 파일' : '트리트먼트 칸'}에서 화별로 나뉜 내용을 찾지 못했습니다.</p>`}
+    <button style="width:100%" data-act="trtFile">${name ? '다른 파일 고르기' : '트리트먼트 파일에서 넣기 (.docx · .md)'}</button><input type="file" id="tfi" hidden>
+    <div class="row sp" style="margin-top:12px"><button data-act="close">취소</button>${put.length ? '<button class="pri" data-act="trtApply">본문에 넣기</button>' : ''}</div>`);
+  $('#tfi').onchange = async e => {
+    const f = e.target.files[0]; if (!f) return;
+    try { const buf = await f.arrayBuffer(), u = new Uint8Array(buf), r = u[0] === 0x50 && u[1] === 0x4b ? await parseDocx(buf) : parseMd(new TextDecoder('utf-8', { fatal: true }).decode(buf)); trtDlg(trtFromDoc(r.b), f.name); } catch (x) { toast('워드(.docx)나 마크다운(.md) 파일로 받아 주세요'); }
+  };
+}
+async function trtApply() {
+  const p = curP(), T = TRT; if (!T || !p || T.pid !== p.id) return; TRT = null; closeModal();
+  await snapSave(p, '자동 · 트리트먼트 넣기 전', 'auto');
+  const b = p.body; let n = 0;
+  T.put.forEach(x => {
+    const [k, i] = x.k.split(':'), h = trtHash(x.x);
+    if (i === undefined) { if (!String(b[k] || '').trim()) { b[k] = x.x; b[k + 'T'] = h; n++; } return; }
+    const a = k === 'ep' ? b.eps : b.side; while (a.length <= +i) a.push({ t: '', x: '' });
+    if (!String(a[i].x || '').trim()) { a[i].x = x.x; a[i].tr = h; if (!String(a[i].t || '').trim()) a[i].t = x.t; n++; }
+  });
+  V.s = 'project'; V.tab = 'body'; V.key = null; touch(); save(); render(); window.scrollTo(0, 0); toast(n + '개 화에 넣었습니다');
 }
 /* 목표 글자 수 (공백포함) */
 const epGoal = (p, key) => (/^(ep|side):/.test(key || '') && p.goal && p.goal.ep) || 0;
